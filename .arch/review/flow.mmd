@@ -1,0 +1,34 @@
+flowchart TB
+    EntryMode{"审稿入口与模式分流"}
+
+    subgraph DualStorage["双模式会话隔离 · 严禁直改书库磁盘原文"]
+        GlobalSession["全局稿件会话（后端托管）"]
+        ChapterDrafts["多章草稿集合（浏览器本地暂存）"]
+    end
+
+    subgraph NonDestructiveEditor["非破坏性修订与批注引擎"]
+        EditEngine["不可变段落片段与输入法保护"]
+        RevisionOps["红删、增补、八股高亮与批注卡片"]
+        UndoStack["有限步撤销重做快照栈"]
+    end
+
+    GlobalSave["后端会话防迟到覆盖保存"]
+    LocalStash["按书隔离本地持久化与切章暂存"]
+    ExportCopy(["聚合单章或多章修订标注导出"])
+
+    EntryMode -->|独立面板或书架进入全局审稿| GlobalSession
+    EntryMode -->|阅读器嵌入进入单章或多章审稿| ChapterDrafts
+
+    GlobalSession -->|载入原文基准与历史修订| EditEngine
+    ChapterDrafts -->|恢复草稿或经父桥切换邻章| EditEngine
+    EditEngine -->|选区编辑与高亮批注| RevisionOps
+    RevisionOps -->|沉淀变更快照支持回退| UndoStack
+
+    RevisionOps -->|全局模式校验标识写回后端| GlobalSave
+    RevisionOps -->|章节模式防抖落盘浏览器缓存| LocalStash
+    RevisionOps -->|一键复制结构化修改与八股清单| ExportCopy
+
+    classDef focus fill:#fff4e6,stroke:#d97706,stroke-width:2px,color:#7c2d12
+    class EditEngine,ExportCopy focus
+
+    click ExportCopy href "../orchestration/flow-prompt-alchemy.mmd" "查看八股标注驱动的预设炼金流"

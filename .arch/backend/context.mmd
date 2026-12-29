@@ -1,0 +1,33 @@
+flowchart TB
+    Orchestration["三权分立创作编排域（相邻域）"]
+    Workbenches["双工作台 · 阅读与批注（相邻域）"]
+
+    subgraph BackendService["书库与同步后端服务"]
+        EntryGuard["双入口路由与脱敏守卫"]
+        LibraryEngine["书库读写、检索与导入引擎"]
+        SyncAndWatch["串行持久化、监听与多端同步"]
+        TtsProxy["语音合成代理与音色探测"]
+    end
+
+    LocalLibrary[("本地小说书库（黑盒）")]
+    Host["奶龙方舟宿主（黑盒）"]
+    ExternalTTS["外部语音合成服务（黑盒）"]
+
+    Orchestration -->|模型工具调用与脱敏查态| EntryGuard
+    Workbenches -->|前端动作调用与意图拉齐| EntryGuard
+
+    EntryGuard -->|读写检索、导入拆章与路径迁移| LibraryEngine
+    EntryGuard -->|串行状态、批注会话与画面同步| SyncAndWatch
+    EntryGuard -->|音频合成代理与引擎目录探测| TtsProxy
+
+    LibraryEngine -->|多编码安全读写与导入落盘| LocalLibrary
+    LibraryEngine -->|写章清缓存并触发静默刷新| SyncAndWatch
+    SyncAndWatch -->|单书目录变更防抖监听| LocalLibrary
+    SyncAndWatch -->|串行提交全局状态与广播事件| Host
+    TtsProxy -->|透传语音合成与拉取社区音色| ExternalTTS
+
+    classDef focus fill:#fff4e6,stroke:#d97706,stroke-width:2px,color:#7c2d12
+    class LibraryEngine,SyncAndWatch focus
+
+    click LibraryEngine href "./impl/flow-import.mmd" "下钻多格式导入与拆章流水线"
+    click SyncAndWatch href "./impl/seq-sync.mmd" "下钻串行持久化与多端同步时序"

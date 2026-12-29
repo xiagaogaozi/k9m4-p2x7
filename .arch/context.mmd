@@ -1,0 +1,39 @@
+flowchart TB
+    User(["创作者与读者"])
+
+    subgraph NovelStudio["奶龙小说工坊"]
+        Orchestration["三权分立创作编排域"]
+        KnowledgeBase["专项创作技法知识库"]
+        ReaderWorkbench["双端阅读与书架工作台"]
+        ReviewWorkbench["稿件红删与批注工作台"]
+        BackendService["书库与同步后端服务"]
+    end
+
+    Host["奶龙方舟宿主（黑盒）"]
+    LocalLibrary[("本地小说书库（黑盒）")]
+    ExternalTTS["外部语音合成服务（黑盒）"]
+
+    User -->|发起策划与创作指令| Orchestration
+    User -->|浏览书架与沉浸听读| ReaderWorkbench
+    User -->|执行红删批注与导出| ReviewWorkbench
+
+    Orchestration -->|按需切片查阅技法| KnowledgeBase
+    Orchestration -->|调度写手与审校闭环| Host
+    Orchestration -->|读写章节设定与唤起视图| BackendService
+
+    ReaderWorkbench -->|嵌入切换草稿批注| ReviewWorkbench
+    ReaderWorkbench -->|请求书库同步与朗读| BackendService
+    ReviewWorkbench -->|读写待审批注会话| BackendService
+
+    BackendService -->|持久化状态与广播视图| Host
+    BackendService -->|读写正文设定与监听变更| LocalLibrary
+    BackendService -->|代理语音合成与音色目录| ExternalTTS
+
+    classDef focus fill:#fff4e6,stroke:#d97706,stroke-width:2px,color:#7c2d12
+    class Orchestration,BackendService focus
+
+    click Orchestration href "./orchestration/flow.mmd" "下钻三权分立创作主干流"
+    click KnowledgeBase href "./knowledge/context.mmd" "下钻专项创作技法知识库"
+    click ReaderWorkbench href "./reader/context.mmd" "下钻双端阅读与书架工作台"
+    click ReviewWorkbench href "./review/flow.mmd" "下钻稿件红删与批注工作台"
+    click BackendService href "./backend/context.mmd" "下钻书库与同步后端服务"

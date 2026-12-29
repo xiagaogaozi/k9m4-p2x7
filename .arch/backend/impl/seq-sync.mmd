@@ -1,0 +1,37 @@
+sequenceDiagram
+    participant ClientA as 主动操作端
+    participant SyncHub as 同步与串行队列
+    participant HostStore as 宿主状态与广播
+    participant ClientB as 对端工作台
+    participant BookWatcher as 书库目录监听
+
+    ClientA->>SyncHub: 上报阅读画面与单调递增序号
+    alt 启用跨端广播且序号严格递增
+        SyncHub->>HostStore: 更新共享快照并全局广播画面
+        HostStore-->>ClientB: 推送最新阅读视图与位置
+        SyncHub->>HostStore: 按书合批进度防抖后串行写盘
+    else 启用广播但序号过期或乱序
+        SyncHub-->>ClientA: 忽略过期包且不写盘防回跳覆盖
+    else 关闭跨端广播
+        SyncHub->>HostStore: 跳过广播仅按书合批进度串行写盘
+    end
+
+    ClientA->>SyncHub: 防抖提交批注会话变更
+    alt 会话标识与当前最新稿件一致
+        SyncHub->>HostStore: 串行队列落盘更新审稿会话
+    else 稿件已切换（迟到保存）
+        SyncHub-->>ClientA: 拒绝覆盖并提示刷新批注面板
+    end
+
+    BookWatcher->>SyncHub: 监听单书正文目录变更（防抖聚合）
+    alt 属于后端自身写章产生
+        SyncHub-->>BookWatcher: 从防抖队列剔除自写章避免重复广播
+    else 外部工具或手工改章
+        SyncHub->>HostStore: 清除字数缓存并广播章节静默更新
+        HostStore-->>ClientB: 静默重载当前章并保持阅读偏移
+    end
+
+    opt 插件卸载或服务停机
+        SyncHub->>BookWatcher: 关闭当前目录监听句柄
+        SyncHub->>HostStore: 立刻刷出挂起进度并排空串行写队列
+    end

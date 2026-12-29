@@ -1,0 +1,29 @@
+flowchart TB
+    ChiefRole["主编主控（全库按需调取）"]
+    IsolatedRoles["写手与质检（按施工单只读切片）"]
+
+    subgraph KnowledgeBase["专项创作技法知识库 · 平时零预读 · 最小切片加载"]
+        ChiefPlanning["开书脑洞库与多样本拆书"]
+        DeAiAndStyle["去八股分题材语域与文风锚点"]
+        FormatSpecials["爆款短篇与短剧漫剧分镜"]
+        FanficCanon["同人防OOC与七大原著检索库"]
+    end
+
+    BackendRefs["单书设定与文风目录（书库）"]
+
+    ChiefRole -->|开书寻梗、卡文急救与竞品拆骨| ChiefPlanning
+    ChiefRole -->|定调选档、炼金归因与体裁调音| DeAiAndStyle
+    ChiefRole -->|切出长篇策划短篇或分镜剧本| FormatSpecials
+    ChiefRole -->|查证设定并编排同人原著依据| FanficCanon
+
+    IsolatedRoles -->|只读单份题材档案与文风锚点| DeAiAndStyle
+    IsolatedRoles -->|按任务读取短篇或短剧专项红线| FormatSpecials
+    IsolatedRoles -->|核验角色口癖、时间线与能力原理| FanficCanon
+
+    ChiefPlanning -->|拆书规格书沉淀入单书参考文风| BackendRefs
+    DeAiAndStyle -->|单书专属尺度沉淀不污染全局| BackendRefs
+
+    classDef focus fill:#fff4e6,stroke:#d97706,stroke-width:2px,color:#7c2d12
+    class DeAiAndStyle,FanficCanon focus
+
+    click DeAiAndStyle href "../orchestration/flow-prompt-alchemy.mmd" "跳转预设炼金与无污染盲测流"

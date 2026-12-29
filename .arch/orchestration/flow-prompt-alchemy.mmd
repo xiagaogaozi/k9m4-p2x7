@@ -1,0 +1,32 @@
+flowchart TB
+    Author(["创作者与八股批注样本"])
+    ClusterTriage{"聚类归因、三层分流与拍板"}
+
+    subgraph ThreeTierSplit["反打地鼠三层归位 · 防单书过拟合"]
+        GlobalPreset["第1层 · 全局工艺预设（编排域）"]
+        GenreProfile["第2层 · 分题材语域档案（技法库）"]
+        BookStyleRef["第3层 · 单书文风锚点（书库）"]
+    end
+
+    subgraph BlindEval["无污染盲测区 · 零污染投喂 · 测完即毁零写库"]
+        BlindTester["全新临时盲测成员（高阶模型）"]
+        EvalGate{"收敛度与副作用双维验收"}
+    end
+
+    AcceptClose(["销毁临时成员并定版生效"])
+    RejectRefine(["销毁临时成员并回退重调"])
+
+    Author -->|提交高亮批注与病灶样本| ClusterTriage
+    ClusterTriage -->|跨题材通用结构病灶| GlobalPreset
+    ClusterTriage -->|时代或题材专属语域边界| GenreProfile
+    ClusterTriage -->|单书口癖专名仅沉淀本书| BookStyleRef
+
+    GlobalPreset -->|双端同步热生效并直读加载| BlindTester
+    GenreProfile -->|按单份题材切片对照热测| BlindTester
+    BlindTester -->|产出典型与跨题材盲测稿| EvalGate
+
+    EvalGate -->|病灶收敛且无过矫正或误杀| AcceptClose
+    EvalGate -->|诱发电报腔防御性写文或误杀| RejectRefine
+
+    classDef focus fill:#fff4e6,stroke:#d97706,stroke-width:2px,color:#7c2d12
+    class ClusterTriage,EvalGate focus

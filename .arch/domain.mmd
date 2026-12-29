@@ -1,0 +1,75 @@
+classDiagram
+    direction TB
+
+    class Novel["小说作品"] {
+        作品标识
+        书名与封面
+        总字数与更新时间
+        章节数与目录结构
+    }
+
+    class Chapter["章节正文"] {
+        章节标识与章序
+        章节标题
+        正文内容与字数
+        更新时间
+    }
+
+    class ReferenceDoc["设定与文风资料"] {
+        资料分类
+        资料定位
+        资料正文
+    }
+
+    class ContinuityLedger["连载双账本"] {
+        时间线与精确停笔点
+        近期选择与后果脉络
+        活跃伏笔与回收窗口
+        角色称呼与知情边界
+        角色能力物品与伤势状态
+    }
+
+    class ChapterBrief["七行施工单"] {
+        目标书章与改动边界
+        单章不可逆变化
+        场景因果节拍
+        信息差与情绪曲线
+        详略、称呼语域与技法指引
+        节奏偏科与跨章避重
+    }
+
+    class EditorialVerdict["独立质检裁决"] {
+        稿次与返工轮次
+        裁决结论
+        问题分级
+        原句证据与最小修法
+    }
+
+    class ReviewSession["稿件批注会话"] {
+        会话标识与审稿模式
+        原文基准
+        红删与增补修订
+        高亮标注与批注卡片
+    }
+
+    class ReadingProfile["阅读与听读状态"] {
+        当前阅读书章
+        分书阅读进度
+        书签集合
+        排版与书架偏好
+        语音朗读与音色配置
+    }
+
+    Novel "1" *-- "0..*" Chapter : 包含正文
+    Novel "1" *-- "0..*" ReferenceDoc : 沉淀设定与文风
+    Novel "1" *-- "0..1" ContinuityLedger : 维护防吃书双账本
+
+    ChapterBrief "0..*" --> "1" Chapter : 约束新建或修订
+    ChapterBrief "0..*" ..> "0..1" ContinuityLedger : 依据现行账本取材
+    ChapterBrief "0..*" ..> "0..*" ReferenceDoc : 按需查阅设定与文风
+
+    EditorialVerdict "1..*" --> "1" ChapterBrief : 对照施工单独立验收
+    EditorialVerdict "0..*" ..> "0..1" ContinuityLedger : 通过落盘后驱动记账
+
+    ReviewSession "0..*" --> "0..1" Chapter : 挂载非破坏性批注
+    ReadingProfile "1" --> "0..*" Novel : 跟踪进度书签与置顶

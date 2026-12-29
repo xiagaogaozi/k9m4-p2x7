@@ -1,0 +1,44 @@
+sequenceDiagram
+    participant Editor as 主编主控
+    participant TeamRuntime as 宿主团队运行时
+    participant Writer as 独立执笔写手
+    participant Reviewer as 冷眼审校质检官
+    participant Library as 书库后端
+
+    Editor->>TeamRuntime: 核准高阶候选池并登记书章任务
+    Editor->>Library: 读取停笔段、双账本与预设路径定位
+    Library-->>Editor: 返回纯净基线与插件预设位置
+
+    Editor->>TeamRuntime: 按章新建只读写手并异步派发施工单
+    TeamRuntime->>Writer: 注入写作工艺与纯净上下文启动执笔
+    Writer-->>Editor: 异步收件箱唤醒交回完整正文（禁轮询）
+
+    Editor->>TeamRuntime: 核验全文完整后按章新建冷眼审校
+    TeamRuntime->>Reviewer: 注入质检工艺、纯净基线与待检全文
+    Reviewer-->>Editor: 异步收件箱返回原句证据与分级裁决
+
+    opt 任一隔离成员遇限流、超时或配额耗尽
+        alt 候选池存在同阶高能备选模型
+            Editor->>TeamRuntime: 原地切换同阶模型并从检查点续跑
+        else 无合格同阶备选模型
+            Editor->>TeamRuntime: 冻结现场停止续派，暂停等待并严禁降级
+        end
+    end
+
+    loop 退稿外科返工（至多两轮，中断恢复不清零）
+        Editor->>Writer: 经运行时异步唤醒并仅传逐条返工单
+        Writer-->>Editor: 局部修透病灶并交回完整修订正文
+        Editor->>Reviewer: 经运行时异步唤醒并转交新稿复核
+        Reviewer-->>Editor: 对照原单核销回归并返回复检裁决
+    end
+
+    alt 质检通过且核实对应手中终稿
+        Editor->>Library: 复查无并发修改后独占写章并回读核对
+        Library-->>Editor: 确认章节正文落盘一致
+        Editor->>Library: 读旧合新完整写回连载与角色双账本
+        Library-->>Editor: 确认双账本更新核验通过
+        Editor->>TeamRuntime: 结清书章任务并依次销毁写手与审校
+    else 第二轮复检仍退稿（触发熔断止损）
+        Editor->>TeamRuntime: 停止换人续派并保留现场
+        Note over Editor: 交候选与证据由作者裁决，禁覆章与账本
+    end

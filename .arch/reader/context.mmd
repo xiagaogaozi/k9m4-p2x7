@@ -1,0 +1,33 @@
+flowchart TB
+    User(["创作者与读者"])
+
+    subgraph ReaderWorkbench["双端阅读与书架工作台"]
+        EntryShell["双端宿主壳与视图路由"]
+        ShelfLibrary["书架编排、导入与全文检索"]
+        PagingReader["多模式分页与沉浸阅读引擎"]
+        AudioAndBridge["多引擎听读与内嵌批注桥"]
+    end
+
+    ReviewWorkbench["稿件红删与批注工作台（相邻域）"]
+    BackendService["书库与同步后端服务（相邻域）"]
+    Host["奶龙方舟宿主（黑盒）"]
+
+    User -->|桌面侧栏或移动顶栏唤起| EntryShell
+    EntryShell -->|消费打开意图并切换书架| ShelfLibrary
+    EntryShell -->|按偏好或跨端快照恢复阅读| PagingReader
+    EntryShell -->|挂载入口与复用宿主项目能力| Host
+
+    ShelfLibrary -->|导入拆章、置顶删除与路径迁移| BackendService
+    ShelfLibrary -->|选书打开或跳转检索命中| PagingReader
+    PagingReader -->|分页拉取、跨端同步与静默热更| BackendService
+    PagingReader -->|启动听读或切入当前章批注| AudioAndBridge
+
+    AudioAndBridge -->|代理云端朗读与探测音色| BackendService
+    AudioAndBridge -->|跨窗口同步主题、切章与会话| ReviewWorkbench
+    AudioAndBridge -->|调用系统原生语音合成| Host
+
+    classDef focus fill:#fff4e6,stroke:#d97706,stroke-width:2px,color:#7c2d12
+    class PagingReader,AudioAndBridge focus
+
+    click ReviewWorkbench href "../review/flow.mmd" "跳转稿件红删与批注工作台"
+    click BackendService href "../backend/context.mmd" "跳转书库与同步后端服务"
