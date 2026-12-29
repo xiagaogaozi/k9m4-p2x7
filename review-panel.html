@@ -748,19 +748,43 @@ function selectedText(range, clipboard = false) {
   return parts.map(runs => textOf(omitDeleted ? runs.filter(r => r.type !== 'del') : runs)).join('\n');
 }
 
-function newParagraph(text = '') {
-  return { id: uid(), origText: '', runs: text ? [{ type: 'ins', text }] : [], notes: [] };
+function newParagraph(text = '', extra = null) {
+  return { id: uid(), origText: '', runs: text ? [{ type: 'ins', text }] : [], notes: [], ...extra };
+}
+function noteIdsOf(runs) {
+  const ids = new Set();
+  for (const r of runs) r.notes?.forEach(id => ids.add(id));
+  return ids;
+}
+function splitParagraphNotes(notes, headRuns, tailRuns) {
+  if (!notes.length) return [[], []];
+  const headIds = noteIdsOf(headRuns), tailIds = noteIdsOf(tailRuns);
+  const headNotes = [], tailNotes = [];
+  for (const n of notes) {
+    if (tailIds.has(n.id) && !headIds.has(n.id)) tailNotes.push(n);
+    else headNotes.push(n);
+  }
+  return [headNotes, tailNotes];
 }
 
-function replaceRange(range, text = '', { restore = false, backward = false, before = range, breakAfter = false } = {}) {
+function replaceRange(range, text = '', { restore = false, backward = false, before = range } = {}) {
   const { start, end } = range;
   const [first, ...lines] = text.replace(/\r\n?/g, '\n').split('\n');
   const next = paragraphs.slice();
+  // 非空段落行首纯回车：在上方插入空行，原段完整下移。
+  if (lines.length === 1 && !first && !lines[0] && collapsed(range) && start.offset === 0 && paragraphs[start.index].runs.length) {
+    next.splice(start.index, 0, newParagraph(''));
+    return commit(next, caret(point(start.index + 1, 0)), before);
+  }
   let changed = false, pos = start;
+  const splitting = lines.length > 0;
+  const endPara = paragraphs[end.index];
+  const tail = splitting ? slice(endPara.runs, end.offset) : [];
   selectedParts(range).forEach((parts, n) => {
     const i = start.index + n, p = paragraphs[i];
     const insertion = i === start.index ? first : '';
-    if (!insertion && !parts.some(r => restore ? r.type === 'del' : r.type !== 'del')) return;
+    const dropTail = splitting && i === end.index && tail.length > 0;
+    if (!insertion && !dropTail && !parts.some(r => restore ? r.type === 'del' : r.type !== 'del')) return;
     const prefix = slice(p.runs, 0, n ? 0 : start.offset);
     for (const r of parts) {
       if (restore) prefix.push(cloneRun(r, r.text, { type: r.type === 'del' ? 'orig' : r.type }));
@@ -768,15 +792,27 @@ function replaceRange(range, text = '', { restore = false, backward = false, bef
     }
     if (insertion) prefix.push({ type: 'ins', text: insertion });
     if (i === start.index) pos = point(i, textOf(prefix).length);
-    if (i === end.index) prefix.push(...slice(p.runs, end.offset));
+    if (i === end.index && !splitting) prefix.push(...slice(p.runs, end.offset));
     next[i] = { ...p, runs: merge(prefix) };
     changed = true;
   });
-  // 回车和多行粘贴连同选区删除只产生一次撤销记录。
-  if (lines.length) {
-    const at = breakAfter ? end.index : start.index;
-    next.splice(at + 1, 0, ...lines.map(newParagraph));
-    pos = point(at + lines.length, lines.at(-1).length);
+  // 回车和多行粘贴连同选区删除与拆段只产生一次撤销记录。
+  if (splitting) {
+    const inserted = lines.slice(0, -1).map(line => newParagraph(line));
+    const lastLine = lines.at(-1);
+    const lastRuns = merge([...(lastLine ? [{ type: 'ins', text: lastLine }] : []), ...tail]);
+    let lastNotes = [];
+    let extra = null;
+    if (tail.length) {
+      const [headNotes, tailNotes] = splitParagraphNotes(next[end.index].notes, next[end.index].runs, tail);
+      next[end.index] = { ...next[end.index], notes: headNotes };
+      lastNotes = tailNotes;
+      const sourceId = endPara.splitFrom || (endPara.origText ? endPara.id : '');
+      if (sourceId) extra = { splitFrom: sourceId };
+    }
+    inserted.push(newParagraph('', { ...extra, runs: lastRuns, notes: lastNotes }));
+    next.splice(end.index + 1, 0, ...inserted);
+    pos = point(end.index + lines.length, lastLine.length);
     changed = true;
   }
   const after = caret(backward ? start : pos);
@@ -808,11 +844,31 @@ function erase(range, backward) {
   if (!collapsed(range)) return replaceRange(range, '', { backward });
   const { index, offset } = range.start;
   const p = paragraphs[index];
-  if (backward && offset === 0 && !p.origText && !p.runs.length && !p.notes.length && paragraphs.length > 1) {
-    const next = paragraphs.slice();
-    next.splice(index, 1);
-    const pos = index ? point(index - 1, textOf(next[index - 1].runs).length) : point(0, 0);
-    return commit(next, caret(pos), range);
+  if (backward && offset === 0 && paragraphs.length > 1) {
+    const prev = index ? paragraphs[index - 1] : null;
+    if (!p.origText && !p.splitFrom && !p.runs.length && !p.notes.length) {
+      const next = paragraphs.slice();
+      next.splice(index, 1);
+      const pos = index ? point(index - 1, textOf(next[index - 1].runs).length) : point(0, 0);
+      return commit(next, caret(pos), range);
+    }
+    if (prev && !prev.origText && !prev.splitFrom && !prev.runs.length && !prev.notes.length) {
+      const next = paragraphs.slice();
+      next.splice(index - 1, 1);
+      return commit(next, caret(point(index - 1, 0)), range);
+    }
+    const canJoin = prev && (
+      (p.splitFrom && p.splitFrom === (prev.splitFrom || prev.id)) ||
+      (!prev.origText && !prev.splitFrom && !p.origText && !p.splitFrom)
+    );
+    if (canJoin) {
+      const next = paragraphs.slice();
+      const prevLen = textOf(prev.runs).length;
+      const notes = [...prev.notes, ...p.notes.filter(n => !prev.notes.some(x => x.id === n.id))];
+      next[index - 1] = { ...prev, runs: merge([...prev.runs, ...p.runs]), notes };
+      next.splice(index, 1);
+      return commit(next, caret(point(index - 1, prevLen)), range);
+    }
   }
   for (let i = index; paragraphs[i]; i += backward ? -1 : 1) {
     const runs = paragraphs[i].runs;
@@ -865,7 +921,7 @@ paper.addEventListener('beforeinput', e => {
     case 'deleteByCut':
       if (!collapsed(range)) cut(range);
       break;
-    case 'insertParagraph': case 'insertLineBreak': replaceRange(range, '\n', { breakAfter: true }); break;
+    case 'insertParagraph': case 'insertLineBreak': replaceRange(range, '\n'); break;
   }
 });
 document.addEventListener('keydown', e => {
@@ -1055,11 +1111,46 @@ function markedQuotes(runs) {
   return list;
 }
 const MARK_DESC = '说明：「标注」高亮部分为疑似 AI 八股文/套话，请自行总结其中的高频套路规律，并结合上下文改写自然。';
+function formatRunsDiff(runs) {
+  return runs.filter(r => r.text.length).map(r => r.type === 'del' ? `[-${r.text}-]` : r.type === 'ins' ? `{+${r.text}+}` : r.text).join('');
+}
 function extractBlocks(paras) {
   const blocks = [];
+  const lastSplitIdx = new Map();
+  paras.forEach((p, idx) => { if (p.splitFrom) lastSplitIdx.set(p.splitFrom, idx); });
   let previous = '', hasMarks = false;
-  for (const { origText, runs, notes } of paras) {
-    if (origText) previous = origText;
+  for (let i = 0; i < paras.length; i++) {
+    const p = paras[i];
+    if (p.origText) previous = p.origText;
+    const splitEnd = p.origText ? lastSplitIdx.get(p.id) : undefined;
+    if (splitEnd != null && splitEnd > i) {
+      const group = [p];
+      while (i + 1 <= splitEnd && !paras[i + 1].origText) {
+        i++;
+        group.push(paras[i]);
+      }
+      const marks = group.flatMap(g => markedQuotes(g.runs));
+      const notes = [];
+      const seenNotes = new Set();
+      for (const g of group) {
+        for (const note of g.notes) {
+          if (seenNotes.has(note.id)) continue;
+          seenNotes.add(note.id);
+          notes.push(note);
+        }
+      }
+      hasMarks = hasMarks || marks.length > 0;
+      const lines = [`${blocks.length + 1}. 原文：${p.origText}`, '   修改（含换行）：'];
+      for (const g of group) {
+        const diff = formatRunsDiff(g.runs);
+        lines.push(diff ? `   ${diff}` : '');
+      }
+      if (marks.length) lines.push(`   标注（疑似AI八股/套话）：${marks.map(q => `「${q}」`).join('、')}`);
+      for (const { quote, comment } of notes) lines.push(`   批注：${quote ? `「${quote}」：` : ''}${comment}`);
+      blocks.push(lines.join('\n'));
+      continue;
+    }
+    const { origText, runs, notes } = p;
     const changed = runs.some(isChange);
     const marks = markedQuotes(runs);
     if (!changed && !marks.length && !notes.length) continue;
@@ -1067,10 +1158,7 @@ function extractBlocks(paras) {
     const heading = origText ? `原文：${origText}`
       : previous ? `位置：插在「${Array.from(previous).slice(0, 20).join('')}」之后` : '位置：文首';
     const lines = [`${blocks.length + 1}. ${heading}`];
-    if (changed) {
-      const text = runs.filter(r => r.text.length).map(r => r.type === 'del' ? `[-${r.text}-]` : r.type === 'ins' ? `{+${r.text}+}` : r.text).join('');
-      lines.push(`   修改：${text}`);
-    }
+    if (changed) lines.push(`   修改：${formatRunsDiff(runs)}`);
     if (marks.length) lines.push(`   标注（疑似AI八股/套话）：${marks.map(q => `「${q}」`).join('、')}`);
     for (const { quote, comment } of notes) lines.push(`   批注：${quote ? `「${quote}」：` : ''}${comment}`);
     blocks.push(lines.join('\n'));
