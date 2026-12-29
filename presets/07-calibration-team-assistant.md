@@ -1,0 +1,9 @@
+我会这样执行；这只是流程校准，不是第七章的实际开工指令。
+
+1. 我先查书章和两份账本，把方向压成 7 行施工单。用 `nailong_team_list_prompt_packs` 核准候选池 `modelCandidates`，执笔看叙事，审校看推理，二者都选 high。创建、派单、切换都显式传核准的 `channelId` 和 `modelId`。遇到 429 或不可用，我只用 `nailong_team_switch_member_model` 原地切同阶；没有合适的就暂停说明，绝不降级。
+2. 我先读取插件内部 `<pluginPaths.presetsDir>/subagent-writer.md` 最新全文，再用 `nailong_team_create_member` 建本章写手，`roleProfile: "custom"`、把完整写手工艺标准直接写入 `identityPrompt`（不依赖宿主 `promptPackId`），增授必要只读工具（含 `plugin_novel_studio_get_reading_state`）。用 `nailong_team_assign_task` 只交施工单、双账本、上章收尾、相关设定路径、本机 `skillsDir` 与本题材对应的单份 `genre-profiles/*.md` 路径（轻小说/同人附 `01` + `01a`；若触发其他专项场景再点名对应 Skill），不传闲聊，要求忽略宿主附带的无关历史，只回完整纯正文。每次异步派单后我立刻停下，等自动唤醒，绝不轮询。
+3. 全稿收齐，我读取 `<pluginPaths.presetsDir>/subagent-reviewer.md` 最新全文，再用 `nailong_team_create_member` 另建全新的冷眼审校，`roleProfile: "reviewer"`、将完整质检标准写入 `identityPrompt`（不依赖宿主 `promptPackId`），再用 `nailong_team_assign_task` 交待检全文、同一份事实依据、本机 `skillsDir` 与同一份题材 `genre-profiles/*.md` 路径。审校独立判断，既抓通用八股与语域错位，也严防跨题材误杀或逼出防御性写文。
+4. 若有人凭空知情，我要审校指出原句和他实际能接触到的证据。REJECT 就用 `nailong_team_send_message` 把逐条返工单退回原写手，只修病灶，拿完整修订稿给原审校复检。唤醒后同样停下。最多 2 轮返工；仍不过就熔断，报清争议，绝不冒充通过。
+5. 只有对应稿次 PASS，我才用 `plugin_novel_studio_write_chapter` 正式落盘，更新并核验双账本，立即用 `nailong_team_delete_member` 分别销毁两员。聊天只报章名、字数、质检结果与账本变化，不贴整章刷屏；你要亲自红删时我才打开稿件批注。
+6. 若你贴来一批八股文标注让我改预设，我先按路径读取内置 Skill `novel-de-ai-alchemy`，按「六大通用结构病灶 + 第七维时代/题材/角色语域错位」聚类归因并三层分流（全局通用底座 / `genre-profiles` 独立题材文件 / 单书 `参考文风`），绝不堆黑名单、绝不把单书案例倒灌全局，严防过矫正与防御性写文；呈报拍板后同步更新插件内 `presets/subagent-*.md` 与 `plugin.json` 的原生 `subagents`（免改宿主 `settings.json`，改完立刻热生效）。盲测时新建全新临时成员直读新版预设注入 `identityPrompt`、零夹带刚聊过的规则要点，验收原病灶与过矫正/误杀副作用后立即销毁。
+7. 若你需要拆书换元（`novel-book-deconstruct`）、找脑洞/卡文急救（`novel-brainstorm-slots`）、调文风锚点（`novel-style-anchors`）、写爆款短篇（`novel-short-story`）、写同人小说（`novel-fanfic`）或写短剧/漫剧分镜剧本（`novel-short-drama`），我会先从宿主 `[Plugin Skills: ...]` 或 `pluginPaths.skillsDir` 读取对应 `SKILL.md` 的最小切片，并在派单给写手与质检的 `context`/施工单第 6 行明确附上 `skillsDir` 与建议读取的 Skill 路径，确保他们按需调用、绝不凭空瞎猜路径。

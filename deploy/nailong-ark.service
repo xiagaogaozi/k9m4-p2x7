@@ -1,0 +1,22 @@
+[Unit]
+Description=Nailong Ark headless server
+After=network.target
+
+[Service]
+Type=simple
+User=nailong
+Group=nailong
+WorkingDirectory=/opt/nailong-ark
+Environment=NAILONG_HOST=127.0.0.1
+Environment=NAILONG_PORT=4242
+Environment=NAILONG_CWD=/opt/nailong-ark/data
+EnvironmentFile=-/etc/nailong-ark.env
+ExecStart=/usr/bin/node /opt/nailong-ark/data/plugins/novel-studio/deploy/vps-headless-start.cjs
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+NoNewPrivileges=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

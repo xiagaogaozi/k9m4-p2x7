@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>小说工坊</title>
+<script>
+  try {
+    const c = localStorage.getItem("ns_last_canvas"), t = localStorage.getItem("ns_last_theme");
+    if (c) document.documentElement.style.setProperty("--bg-canvas", c);
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch {}
+</script>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    background: var(--bg-canvas, #271F18);
+  }
+  #mountRoot {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    overflow: hidden;
+  }
+</style>
+</head>
+<body>
+<div id="mountRoot"></div>
+<script type="module">
+  import { mountWorkspace } from "./reader-engine.js";
+
+  const plugin = window.nailongPlugin;
+  const ctx = {
+    pluginId: plugin?.pluginId || "novel-studio",
+    invoke: (action, payload) => plugin.invoke(action, payload),
+    onEvent: (cb) => (typeof plugin?.onEvent === "function" ? plugin.onEvent(cb) : () => {}),
+    createAndBindProject: (opts) => (typeof plugin?.createAndBindProject === "function" ? plugin.createAndBindProject(opts) : Promise.resolve(null)),
+    setInputText: (text) => (typeof plugin?.setInputText === "function" ? plugin.setInputText(text) : undefined),
+    sendToChat: (text) => (typeof plugin?.sendToChat === "function" ? plugin.sendToChat(text) : undefined),
+  };
+  window.__novelStudioHostBridge = ctx;
+
+  mountWorkspace(ctx, {
+    mode: "panel",
+    container: document.getElementById("mountRoot"),
+    initialView: "shelf",
+  });
+</script>
+</body>
+</html>

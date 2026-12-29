@@ -1,0 +1,5 @@
+.nailong-git-source.json
+.DS_Store
+Thumbs.db
+.tmp_*
+*.bak

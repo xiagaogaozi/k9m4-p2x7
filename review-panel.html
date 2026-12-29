@@ -1,0 +1,1164 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>稿件批注</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg-canvas: #271F18; --bg-surface: #332B24; --bg-elevated: #3D352E; --bg-active: #645C55;
+    --text-primary: #B6AEA7; --text-secondary: #8F8780; --accent: #FF4F50;
+    --scrollbar-thumb: #B6AEA738; --scrollbar-thumb-hover: #B6AEA766;
+    --bg: var(--bg-canvas); --card: var(--bg-surface); --text: var(--text-primary); --muted: var(--text-secondary);
+    --ink: var(--bg-canvas); --hover: var(--bg-active); --tint: var(--bg-surface);
+    --del: #f87171; --red: #7f1d1d32; --ins: #fb923c; --orange: #9a341226;
+    --hl: #facc15; --yellow: #eab30833; --note: #60a5fa; --blue: #3b82f624;
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --bg-canvas: #DBC098; --bg-surface: #CFB589; --bg-elevated: #C3AA7E; --bg-active: #DAC5A2;
+    --text-primary: #3C2803; --text-secondary: #68522B; --accent: #9E6700; --ink: #fff;
+    --scrollbar-thumb: #3C280333; --scrollbar-thumb-hover: #3C28035C;
+    --del: #dc2626; --red: #dc26260c; --ins: #ea580c; --orange: #ea580c0d;
+    --hl: #b45309; --yellow: #fef08a99; --note: #2563eb; --blue: #2563eb1a;
+  }
+  * { box-sizing: border-box; border: none; scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) transparent; }
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+  ::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 999px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb-hover); }
+  @supports selector(::-webkit-scrollbar) {
+    * { scrollbar-width: auto; scrollbar-color: auto; }
+  }
+  [hidden] { display: none !important; }
+  body { margin: 0; height: 100dvh; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font: 13px/1.6 system-ui, 'Microsoft YaHei', sans-serif; }
+  button, input, textarea { font: inherit; color: inherit; }
+  button { background: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 9px; height: 31px; border-radius: 7px; color: var(--muted); cursor: pointer; white-space: nowrap; transition: background .14s, color .14s; }
+  button:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+  button:focus-visible { outline: none; background: var(--hover); color: var(--text); }
+  button:disabled { opacity: .35; cursor: default; }
+  svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+  .icon { width: 30px; padding: 0; }
+  .primary { color: var(--ink); background: var(--accent); font-weight: 600; }
+  .primary:hover:not(:disabled) { color: var(--ink); background: var(--accent); filter: brightness(1.09); }
+  .ellipsis { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  header, nav, #bar, .extras { user-select: none; }
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: calc(10px + var(--safe-top, env(safe-area-inset-top, 0px))) 12px 10px;
+    background: var(--card);
+  }
+  nav { display: flex; gap: 2px; margin-left: auto; }
+  #copy.done { background: none; color: var(--accent); }
+  #reset:hover:not(:disabled), .remove:hover:not(:disabled), #mark { color: var(--del); }
+  main { position: relative; flex: 1; overflow: auto; }
+  #loading { margin: 12vh auto; color: var(--muted); text-align: center; }
+  #paper { max-width: 46em; margin: auto; padding: 15px 10px calc(24vh + var(--safe-bottom, env(safe-area-inset-bottom, 0px))) 18px; outline: none; }
+  .row { position: relative; padding-right: 29px; }
+  .line { padding: 4px 0; min-height: 1.85em; font-size: 15.5px; line-height: 1.85; letter-spacing: .015em; white-space: pre-wrap; overflow-wrap: anywhere; caret-color: var(--accent); outline: none; cursor: text; }
+  .line.blank { min-height: 1.25em; padding: 0; line-height: 1.25; }
+  [data-type="orig"] { color: var(--text); }
+  [data-type="del"] { color: var(--del); background: var(--red); text-decoration: line-through; }
+  [data-type="ins"] { color: var(--ins); background: var(--orange); }
+  [data-notes] { background: var(--blue); box-shadow: inset 0 -1.5px 0 var(--note); border-radius: 2px; }
+  [data-mark] { background: var(--yellow); border-radius: 2px; }
+  [data-type="del"][data-notes] { background: var(--red); }
+  [data-type="ins"][data-notes]:not([data-mark]) { background: var(--orange); }
+  [data-notes].note-active { background: color-mix(in srgb, var(--note) 28%, transparent); box-shadow: inset 0 -2px 0 var(--note); }
+  ::selection { background: color-mix(in srgb, var(--accent) 25%, transparent); }
+  .add { position: absolute; top: 3px; right: -2px; opacity: 0; transition: opacity .13s; }
+  .row:hover .add, .add:focus-visible { opacity: 1; }
+  .add:hover:not(:disabled), #mark.restore { color: var(--accent); }
+  @media (hover: none) { .add { opacity: .6; } }
+  .note, #editor { background: var(--tint); border-radius: 8px; margin: 5px 0 10px; overflow-wrap: anywhere; }
+  .note { display: flex; align-items: flex-start; }
+  .note .edit { flex: 1; min-width: 0; text-align: left; padding: 8px 10px; display: block; white-space: pre-wrap; height: auto; color: var(--text); }
+  .quote { display: block; font-size: 12px; margin-bottom: 4px; color: var(--muted); }
+  #editor { padding: 10px; }
+  #editor footer { display: flex; gap: 5px; justify-content: flex-end; margin-top: 7px; }
+  input, textarea { background: var(--bg-elevated); padding: 9px 10px; border-radius: 7px; display: block; width: 100%; }
+  input::placeholder, textarea::placeholder { color: var(--muted); }
+  textarea { resize: vertical; min-height: 68px; }
+  input:focus, textarea:focus { outline: none; background: var(--bg-active); }
+  #bar { display: flex; position: fixed; padding: 4px; background: var(--card); border-radius: 10px; box-shadow: 0 4px 20px #0002; }
+  #bar button { padding: 0 10px; height: 29px; }
+  #highlight { color: var(--hl); }
+  #highlight.active { color: var(--muted); }
+  #annotate { color: var(--text); }
+  #empty { width: min(100%, 440px); margin: 6vh auto; padding: 0 20px; padding-top: calc(12px + var(--safe-top, env(safe-area-inset-top, 0px))); }
+  #empty > svg { width: 26px; height: 26px; color: var(--accent); }
+  h2 { font-size: 18px; margin: 8px 0 2px; }
+  #empty p { margin: 0 0 20px; color: var(--muted); }
+  #empty textarea { margin: 10px 0 14px; height: 34vh; font-size: 14px; line-height: 1.85; }
+  #empty button { width: 100%; height: 36px; }
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); width: max-content; max-width: 90%; pointer-events: none; background: var(--text); color: var(--bg); padding: 7px 14px; border-radius: 8px; box-shadow: 0 3px 14px #0002; }
+  #toast:empty { display: none; }
+  #chapterNav {
+    display: flex; align-items: center; justify-content: space-around; gap: 16px;
+    padding: 6px 16px calc(6px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+    background: var(--card); user-select: none;
+  }
+  #chapterNav button { width: 44px; height: 34px; }
+  body.is-chapter #paper { padding-bottom: 18vh; }
+  body.is-chapter #toast { bottom: calc(56px + var(--safe-bottom, env(safe-area-inset-bottom, 0px))); }
+</style>
+</head>
+<body>
+<svg aria-hidden="true" style="position:absolute;width:0;height:0">
+  <symbol id="back" viewBox="0 0 24 24"><path d="M9 4 3 10l6 6M3 10h11a6 6 0 0 1 0 12"/></symbol>
+  <symbol id="forward" viewBox="0 0 24 24"><path d="m15 4 6 6-6 6m6-6H10a6 6 0 0 0 0 12"/></symbol>
+  <symbol id="restart" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></symbol>
+  <symbol id="pages" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="14" rx="2"/><path d="M15 5V4a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+  <symbol id="comment" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2Z M8 9h8m-8 4h5"/></symbol>
+  <symbol id="highlighter" viewBox="0 0 24 24"><path d="m9 11-6 6v3h9l3-3M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></symbol>
+  <symbol id="strike" viewBox="0 0 24 24"><path d="M17 6c-2-4-10-4-10 1 0 2 2 3 5 4m4 3c4 6-7 9-10 4M3 12h18"/></symbol>
+  <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></symbol>
+  <symbol id="pen" viewBox="0 0 24 24"><path d="M4 16 17 3l4 4L8 20l-5 1ZM14 6l4 4"/></symbol>
+  <symbol id="shelfBack" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+  <symbol id="shelfNext" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></symbol>
+</svg>
+<header hidden>
+  <button class="icon" id="backToShelf" hidden title="返回书架" aria-label="返回书架"><svg><use href="#shelfBack"/></svg></button>
+  <nav aria-label="修订操作">
+    <button class="icon" id="undo" title="撤销 (Ctrl+Z)" aria-label="撤销"><svg><use href="#back"/></svg></button>
+    <button class="icon" id="redo" title="重做 (Ctrl+Y)" aria-label="重做"><svg><use href="#forward"/></svg></button>
+    <button class="icon" id="refresh" title="刷新" aria-label="刷新"><svg><use href="#restart"/></svg></button>
+    <button class="icon" id="copy" title="复制修改、标注与批注" aria-label="复制修改、标注与批注"><svg><use href="#pages"/></svg></button>
+    <button class="icon" id="reset" title="清空重置" aria-label="清空重置"><svg><use href="#trash"/></svg></button>
+  </nav>
+</header>
+<main>
+  <div id="loading" role="status">正在载入稿件…</div>
+  <form id="empty" hidden>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+      <svg style="width:26px;height:26px;color:var(--accent)"><use href="#pen"/></svg>
+      <button type="button" id="emptyBackToShelf" hidden style="width:auto;height:30px;padding:0 10px;background:var(--card)"><svg><use href="#shelfBack"/></svg><span>返回书架</span></button>
+    </div>
+    <h2>稿件批注</h2>
+    <p>粘贴稿件，直接增删文字，或选中词句标注高亮、写下批注。修订不会改动书库原文。</p>
+    <input id="title" placeholder="稿件标题（可选）" aria-label="稿件标题">
+    <textarea id="content" placeholder="在此粘贴正文…" aria-label="待批注正文" required></textarea>
+    <button class="primary">开始批注</button>
+  </form>
+  <article id="paper" contenteditable="true" spellcheck="false" role="textbox" aria-label="修订正文" aria-multiline="true" hidden></article>
+</main>
+<footer id="chapterNav" hidden aria-label="切换章节">
+  <button class="icon" id="prevChapter" title="上一章" aria-label="上一章"><svg><use href="#shelfBack"/></svg></button>
+  <button class="icon" id="nextChapter" title="下一章" aria-label="下一章"><svg><use href="#shelfNext"/></svg></button>
+</footer>
+<div id="bar" role="toolbar" aria-label="选中文字" hidden>
+  <button id="mark"><svg><use href="#strike"/></svg><span>删除</span></button>
+  <button id="highlight"><svg><use href="#highlighter"/></svg><span>标注</span></button>
+  <button id="annotate"><svg><use href="#comment"/></svg>批注</button>
+</div>
+<form id="editor" contenteditable="false" hidden>
+  <div class="quote ellipsis"></div>
+  <textarea rows="3" aria-label="批注内容" placeholder="写下批注…" required></textarea>
+  <footer><button type="button" id="cancel">取消</button><button class="primary">保存</button></footer>
+</form>
+<div role="status" id="toast"></div>
+<script>
+'use strict';
+const $ = selector => document.querySelector(selector);
+const paper = $('#paper'), main = $('main'), bar = $('#bar'), editor = $('#editor');
+const comment = $('#editor textarea'), empty = $('#empty');
+const params = new URLSearchParams(location.search);
+const isEmbedded = params.get('embedded') === '1';
+const isChapter = params.get('mode') === 'chapter';
+if (isChapter) document.body.classList.add('is-chapter');
+let plugin = null;
+if (isEmbedded) {
+  const backBtn = $('#backToShelf');
+  const emptyBackBtn = $('#emptyBackToShelf');
+  if (isChapter) {
+    backBtn.title = backBtn.ariaLabel = '返回阅读器';
+  } else {
+    // 全局稿件通过父窗口的宿主桥持久化，本章批注不接入桥。
+    try { plugin = window.parent.__novelStudioHostBridge || window.parent.nailongPlugin; } catch {}
+  }
+  backBtn.hidden = emptyBackBtn.hidden = false;
+  backBtn.onclick = emptyBackBtn.onclick = () => {
+    if (!isChapter) save();
+    window.parent.postMessage({ type: 'ns-review-back' }, '*');
+  };
+  window.addEventListener('message', (ev) => {
+    if (ev.source !== window.parent) return;
+    const d = ev?.data;
+    if (!d || typeof d !== 'object') return;
+    if (d.type === 'ns-theme' && (d.theme === 'light' || d.theme === 'dark')) {
+      const root = document.documentElement;
+      root.dataset.theme = d.theme;
+      root.dataset.themePair = d.themePair || 'parchment';
+      for (const [key, color] of Object.entries(d.palette || {})) root.style.setProperty(key, color);
+    } else if (d.type === 'ns-open-review' && d.session) {
+      if (isChapter) {
+        stepping = false;
+        const incomingNovelId = d.session.source?.novelId || '';
+        const incomingId = d.session.source?.chapterId;
+        const currentId = session?.source?.chapterId;
+        if (incomingNovelId && draftsNovelId && draftsNovelId !== incomingNovelId) {
+          chapterDrafts.clear();
+          clearPersistedChapterDrafts();
+        }
+        if (incomingNovelId) draftsNovelId = incomingNovelId;
+        if (currentId && currentId !== incomingId) stashCurrentChapter();
+        currentNav = {
+          prevId: d.prevId || '',
+          nextId: d.nextId || '',
+          order: Number.isFinite(d.chapterOrder) ? d.chapterOrder : chapterDrafts.size,
+        };
+        const existing = (!d.forceReload && incomingId) ? chapterDrafts.get(incomingId) : null;
+        if (existing && existing.session?.originalText === d.session.originalText) {
+          existing.order = currentNav.order;
+          existing.prevId = currentNav.prevId;
+          existing.nextId = currentNav.nextId;
+          restoreChapterDraft(existing);
+          flushChapterDrafts(false);
+        } else {
+          load(d.session, d.scrollToParaIndex, d.keepScroll);
+          stashCurrentChapter();
+        }
+        notifyReviewReady();
+      } else {
+        load(d.session, d.scrollToParaIndex, d.keepScroll);
+        notifyReviewReady();
+      }
+    } else if (isChapter && d.type === 'ns-clear-chapter-review') {
+      stepping = false;
+      chapterDrafts.clear();
+      clearPersistedChapterDrafts();
+      currentNav = { prevId: '', nextId: '', order: 0 };
+      load(null);
+    } else if (isChapter && d.type === 'ns-chapter-review-step-failed') {
+      stepping = false;
+      syncChapterNav();
+    }
+  });
+} else if (!isChapter) {
+  plugin = window.nailongPlugin;
+}
+try {
+  const initTheme = params.get('theme');
+  if (initTheme === 'light' || initTheme === 'dark') {
+    document.documentElement.dataset.theme = initTheme;
+  } else {
+    const root = window.parent.document.documentElement;
+    if (root !== document.documentElement) {
+      const syncTheme = () => document.documentElement.dataset.theme = root.dataset.theme === 'light' ? 'light' : 'dark';
+      syncTheme();
+      const observer = new MutationObserver(syncTheme);
+      observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+      for (const event of ['pagehide', 'unload']) window.addEventListener(event, () => observer.disconnect());
+    }
+  }
+} catch { /* 跨域面板保留默认深色 */ }
+
+let session = null, initial = [], paragraphs = [], composing = null, selection = null;
+let hasEdits = false;
+let saveTimer, toastTimer, copyTimer;
+const undoStack = [], redoStack = [];
+const CHAPTER_DRAFTS_KEY = 'ns_chapter_review_drafts_v1';
+const chapterDrafts = new Map();
+let draftsNovelId = '';
+let persistDraftsTimer = null;
+let scrollPersistTimer = null;
+let currentNav = { prevId: '', nextId: '', order: 0 };
+let stepping = false;
+const uid = () => crypto.getRandomValues(new Uint32Array(2)).join('-');
+const textOf = runs => runs.map(r => r.text).join('');
+const isChange = r => r.type !== 'orig' && r.text.length > 0;
+const isMarked = r => !!r.mark && r.type !== 'del' && r.text.length > 0;
+const point = (index, offset) => ({ index, offset });
+const caret = pos => ({ start: pos, end: pos });
+const collapsed = ({ start, end }) => start.index === end.index && start.offset === end.offset;
+
+function toast(message) {
+  clearTimeout(toastTimer);
+  $('#toast').textContent = message;
+  toastTimer = setTimeout(() => $('#toast').textContent = '', 2400);
+}
+
+async function invoke(action, payload) {
+  const result = await plugin?.invoke(action, payload);
+  if (!result?.ok) throw new Error(result?.error || '无法连接小说工坊');
+  return result.session;
+}
+
+function save() {
+  if (!saveTimer) return;
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  const draft = session;
+  return invoke('saveReviewSession', { session: draft }).catch(error => {
+    if (draft === session) toast('保存失败：' + error.message);
+  });
+}
+
+function original(text) {
+  return text.split(/\r\n?|\n/).map((origText, i) => ({
+    id: 'p' + i, origText, runs: origText ? [{ type: 'orig', text: origText }] : [], notes: []
+  }));
+}
+
+function hydrateNotes(list) {
+  const tagged = new Set();
+  for (const p of list) for (const r of p.runs) r.notes?.forEach(id => tagged.add(id));
+  return list.map(p => {
+    let runs = merge(p.runs);
+    for (const note of p.notes) {
+      if (!note.quote || tagged.has(note.id)) continue;
+      const firstLine = note.quote.split('\n')[0];
+      const idx = firstLine ? textOf(runs).indexOf(firstLine) : -1;
+      if (idx < 0) continue;
+      const end = idx + firstLine.length;
+      const mid = slice(runs, idx, end).map(r => cloneRun(r, r.text, { notes: [...(r.notes || []), note.id] }));
+      runs = merge([...slice(runs, 0, idx), ...mid, ...slice(runs, end)]);
+    }
+    return { ...p, runs };
+  });
+}
+
+function syncChapterNav() {
+  const nav = $('#chapterNav');
+  if (!nav) return;
+  nav.hidden = !isChapter || !session;
+  $('#prevChapter').disabled = stepping || !currentNav.prevId;
+  $('#nextChapter').disabled = stepping || !currentNav.nextId;
+}
+
+function notifyReviewReady() {
+  if (!isEmbedded) return;
+  try { window.parent.postMessage({ type: 'ns-review-ready' }, '*'); } catch {}
+}
+
+function hasChapterChanges(entry) {
+  const paras = entry?.paragraphs || entry?.session?.paragraphs;
+  if (!Array.isArray(paras)) return false;
+  const init = entry.initial || original(entry.session?.originalText || '');
+  if (paras.length !== init.length) return true;
+  return paras.some((p, i) =>
+    p.id !== init[i]?.id || p.notes?.length || p.runs?.some(r => isChange(r) || isMarked(r))
+  );
+}
+
+function clearPersistedChapterDrafts() {
+  clearTimeout(persistDraftsTimer);
+  persistDraftsTimer = null;
+  clearTimeout(scrollPersistTimer);
+  scrollPersistTimer = null;
+  draftsNovelId = '';
+  try { localStorage.removeItem(CHAPTER_DRAFTS_KEY); } catch {}
+}
+
+function buildChapterDraftsPayload(onlyChanged = false) {
+  const drafts = {};
+  const currentId = session?.source?.chapterId || '';
+  for (const [cid, entry] of chapterDrafts.entries()) {
+    if (!entry?.session) continue;
+    if (onlyChanged && cid !== currentId && !hasChapterChanges(entry)) continue;
+    drafts[cid] = {
+      order: entry.order,
+      prevId: entry.prevId,
+      nextId: entry.nextId,
+      session: {
+        ...entry.session,
+        paragraphs: entry.paragraphs || entry.session.paragraphs || null,
+      },
+      scrollTop: entry.scrollTop || 0,
+    };
+  }
+  return {
+    novelId: draftsNovelId || session?.source?.novelId || '',
+    currentChapterId: currentId,
+    updatedAt: Date.now(),
+    drafts,
+  };
+}
+
+function flushChapterDrafts(commitPendingEditor = false) {
+  if (!isChapter) return;
+  clearTimeout(persistDraftsTimer);
+  persistDraftsTimer = null;
+  if (commitPendingEditor && !editor.hidden && comment.value.trim() && typeof editor.onsubmit === 'function') {
+    try { editor.onsubmit({ preventDefault() {} }); } catch {}
+  }
+  if (session?.source?.chapterId) stashCurrentChapter(false);
+  if (!chapterDrafts.size) return;
+  try {
+    localStorage.setItem(CHAPTER_DRAFTS_KEY, JSON.stringify(buildChapterDraftsPayload(false)));
+  } catch (err) {
+    if (err?.name === 'QuotaExceededError') {
+      try {
+        localStorage.setItem(CHAPTER_DRAFTS_KEY, JSON.stringify(buildChapterDraftsPayload(true)));
+      } catch {}
+    }
+  }
+}
+
+function scheduleChapterDraftsPersist() {
+  if (!isChapter) return;
+  clearTimeout(persistDraftsTimer);
+  persistDraftsTimer = setTimeout(() => {
+    persistDraftsTimer = null;
+    flushChapterDrafts(false);
+  }, 180);
+}
+
+function hydratePersistedChapterDrafts() {
+  if (!isChapter) return;
+  try {
+    const raw = localStorage.getItem(CHAPTER_DRAFTS_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (!data || typeof data !== 'object' || !data.drafts || typeof data.drafts !== 'object') return;
+    draftsNovelId = data.novelId || '';
+    for (const [cid, d] of Object.entries(data.drafts)) {
+      if (!d?.session || typeof d.session.originalText !== 'string') continue;
+      const init = original(d.session.originalText);
+      const paras = Array.isArray(d.session.paragraphs) ? hydrateNotes(d.session.paragraphs) : init;
+      chapterDrafts.set(cid, {
+        order: Number.isFinite(d.order) ? d.order : chapterDrafts.size,
+        prevId: d.prevId || '',
+        nextId: d.nextId || '',
+        session: { ...d.session, paragraphs: paras },
+        initial: init,
+        paragraphs: paras,
+        undoStack: [],
+        redoStack: [],
+        scrollTop: Number.isFinite(d.scrollTop) ? d.scrollTop : 0,
+      });
+    }
+  } catch {}
+}
+
+function stashCurrentChapter(persist = true) {
+  const cid = session?.source?.chapterId;
+  if (!isChapter || !cid) return;
+  if (session?.source?.novelId) draftsNovelId = session.source.novelId;
+  chapterDrafts.set(cid, {
+    order: currentNav.order,
+    prevId: currentNav.prevId,
+    nextId: currentNav.nextId,
+    session,
+    initial,
+    paragraphs,
+    undoStack: undoStack.slice(),
+    redoStack: redoStack.slice(),
+    scrollTop: main.scrollTop,
+  });
+  if (persist) flushChapterDrafts(false);
+}
+
+function restoreChapterDraft(entry) {
+  clearTimeout(saveTimer);
+  clearTimeout(toastTimer);
+  $('#toast').textContent = '';
+  saveTimer = composing = selection = null;
+  undoStack.length = redoStack.length = 0;
+  undoStack.push(...entry.undoStack);
+  redoStack.push(...entry.redoStack);
+  session = entry.session;
+  initial = entry.initial;
+  $('#loading').hidden = true;
+  empty.hidden = true;
+  paper.hidden = $('header').hidden = false;
+  paragraphs = [];
+  paint(entry.paragraphs);
+  main.scrollTop = entry.scrollTop || 0;
+  syncChapterNav();
+}
+
+function stepChapter(isPrev) {
+  if (!isChapter || stepping) return;
+  const targetId = isPrev ? currentNav.prevId : currentNav.nextId;
+  if (!targetId) return;
+  if (!editor.hidden) {
+    if (comment.value.trim()) editor.requestSubmit();
+    else closeNote();
+  }
+  stashCurrentChapter();
+  stepping = true;
+  syncChapterNav();
+  window.parent.postMessage({ type: 'ns-chapter-review-step', chapterId: targetId }, '*');
+}
+$('#prevChapter').onclick = () => stepChapter(true);
+$('#nextChapter').onclick = () => stepChapter(false);
+
+function load(draft, scrollToParaIndex, keepScroll = false) {
+  const top = keepScroll ? main.scrollTop : 0;
+  clearTimeout(saveTimer);
+  clearTimeout(toastTimer);
+  $('#toast').textContent = '';
+  saveTimer = composing = selection = null;
+  undoStack.length = redoStack.length = 0;
+  session = draft;
+  $('#loading').hidden = true;
+  empty.hidden = isChapter || !!draft;
+  paper.hidden = $('header').hidden = !draft;
+  initial = draft ? original(draft.originalText) : [];
+  paint(draft?.paragraphs ? hydrateNotes(draft.paragraphs) : initial);
+  if (!draft) empty.reset();
+  main.scrollTop = top;
+  syncChapterNav();
+  if (scrollToParaIndex != null) {
+    requestAnimationFrame(() => {
+      const targetRow = paper.children[scrollToParaIndex];
+      if (targetRow) main.scrollTop = Math.max(0, targetRow.offsetTop - 12);
+    });
+  }
+}
+
+// 段落与 run 只替换不原地修改，历史快照共用未变化的段落。
+function commit(next, after, before = readSelection()) {
+  undoStack.push({ paragraphs, range: before });
+  if (undoStack.length > 80) undoStack.shift();
+  redoStack.length = 0;
+  apply(next, after);
+}
+function apply(next, range) {
+  session = { ...session, paragraphs: next, updatedAt: Date.now() };
+  paint(next, range);
+  if (isChapter) {
+    scheduleChapterDraftsPersist();
+    return;
+  }
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(save, 350);
+}
+function historyStep(from, to) {
+  if (!from.length || composing) return;
+  to.push({ paragraphs, range: readSelection() });
+  const step = from.pop();
+  apply(step.paragraphs, step.range);
+}
+const undo = () => historyStep(undoStack, redoStack);
+const redo = () => historyStep(redoStack, undoStack);
+$('#undo').onclick = undo;
+$('#redo').onclick = redo;
+$('#refresh').onclick = async () => {
+  if (isChapter) return window.parent.postMessage({ type: 'ns-chapter-review-refresh' }, '*');
+  try {
+    await save();
+    load(await invoke('getReviewSession', {}), null, true);
+    toast('已刷新');
+  } catch (error) { toast(error.message); }
+};
+$('#reset').onclick = async () => {
+  if (hasEdits) {
+    commit(initial);
+    if (isChapter) flushChapterDrafts(false);
+    toast('已重置为原稿');
+  } else if (!isChapter) {
+    try {
+      await save();
+      await invoke('clearReviewSession', {});
+      load(null);
+      toast('已清空稿件');
+    } catch (error) { toast(error.message); }
+  }
+};
+
+function iconButton(icon, label, cls, click) {
+  const button = document.createElement('button');
+  button.className = 'icon ' + cls;
+  button.title = button.ariaLabel = label;
+  button.innerHTML = `<svg><use href="#${icon}"/></svg>`;
+  button.onclick = click;
+  return button;
+}
+function highlightNote(id, on) {
+  if (!id) return;
+  for (const el of paper.querySelectorAll(`[data-notes~="${CSS.escape(id)}"]`)) {
+    el.classList.toggle('note-active', on);
+  }
+}
+function renderRow(p, index) {
+  const row = document.createElement('section');
+  row.className = 'row';
+  row.dataset.index = index;
+  const line = document.createElement('div');
+  line.className = p.runs.length ? 'line' : 'line blank';
+  if (!p.runs.length) line.append(document.createElement('br'));
+  p.runs.forEach(({ type, text, mark, notes }, i) => {
+    const span = document.createElement('span');
+    span.dataset.run = i;
+    span.dataset.type = type;
+    if (mark && type !== 'del') span.dataset.mark = '1';
+    if (notes?.length) span.dataset.notes = notes.join(' ');
+    span.textContent = text;
+    line.append(span);
+  });
+  const extras = document.createElement('aside');
+  extras.className = 'extras';
+  extras.contentEditable = 'false';
+  extras.append(iconButton('comment', '段落批注', 'add', () => editNote(index)));
+  for (const note of p.notes) {
+    const card = document.createElement('div');
+    card.className = 'note';
+    const edit = document.createElement('button');
+    edit.className = 'edit';
+    edit.title = '编辑批注';
+    if (note.quote) {
+      const quote = document.createElement('span');
+      quote.className = 'quote ellipsis';
+      quote.textContent = `「${note.quote}」`;
+      edit.append(quote);
+    }
+    edit.append(note.comment);
+    edit.onclick = () => editNote(index, note, card);
+    card.onmouseenter = () => highlightNote(note.id, true);
+    card.onmouseleave = () => highlightNote(note.id, false);
+    card.append(edit, iconButton('trash', '删除批注', 'remove', () => removeNote(index, note)));
+    extras.append(card);
+  }
+  row.append(line, extras);
+  return row;
+}
+function paint(next, range) {
+  bar.hidden = true;
+  selection = null;
+  closeNote();
+  for (const el of paper.querySelectorAll('.note-active')) el.classList.remove('note-active');
+  // 选区上屏可能改写归一化前的下一段；光标处上屏只需强制重绘当前段。
+  const replaceSelection = composing && !collapsed(composing);
+  if (replaceSelection || paragraphs.length !== next.length || paper.childNodes.length !== next.length || paper.children.length !== next.length) {
+    paper.replaceChildren(...next.map(renderRow));
+  } else {
+    next.forEach((p, i) => {
+      if (p !== paragraphs[i] || composing?.start.index === i) paper.children[i].replaceWith(renderRow(p, i));
+    });
+  }
+  paragraphs = next;
+  hasEdits = paragraphs.length !== initial.length || paragraphs.some((p, i) =>
+    p.id !== initial[i].id || p.notes.length || p.runs.some(r => isChange(r) || isMarked(r)));
+  $('#undo').disabled = !undoStack.length;
+  $('#redo').disabled = !redoStack.length;
+  $('#reset').disabled = isChapter && !hasEdits;
+  copied(false);
+  if (range) restoreSelection(range);
+}
+
+// 共用一个编辑宿主，使浏览器允许跨段拖选。偏移只计算正文，排除批注卡片。
+function toPoint(node, offset) {
+  if (node === paper) {
+    const last = paragraphs.length - 1;
+    return offset <= last ? point(offset, 0) : point(last, textOf(paragraphs[last].runs).length);
+  }
+  const row = (node.nodeType === 3 ? node.parentElement : node).closest('.row');
+  if (!row) return null;
+  const line = row.firstElementChild, index = Number(row.dataset.index);
+  if (node.nodeName === 'BR') return point(index, 0);
+  if (!line.contains(node)) return point(index, node === row && !offset ? 0 : line.textContent.length);
+  const range = document.createRange();
+  range.selectNodeContents(line);
+  range.setEnd(node, offset);
+  return point(index, range.toString().length);
+}
+function readSelection(target) {
+  const sel = getSelection();
+  const range = target || (sel?.rangeCount && sel.getRangeAt(0));
+  if (!range || !paragraphs.length || !paper.contains(range.startContainer) || !paper.contains(range.endContainer)) return null;
+  const start = toPoint(range.startContainer, range.startOffset);
+  let end = range.collapsed ? start : toPoint(range.endContainer, range.endOffset);
+  if (!start || !end) return null;
+  // 三击整段时，浏览器常把终点放在下一段的第 0 位。
+  if (end.index > start.index && end.offset === 0) {
+    end = point(end.index - 1, textOf(paragraphs[end.index - 1].runs).length);
+  }
+  return { start, end };
+}
+function domPoint({ index, offset }) {
+  const line = paper.children[index].firstElementChild;
+  for (let i = 0; i < line.children.length; i++) {
+    const span = line.children[i];
+    if (span.nodeName === 'BR') return [line, 0];
+    const length = span.textContent.length;
+    if (span.dataset.type === 'del') {
+      if (!offset) return [line, i];
+      if (offset === length) {
+        const next = span.nextElementSibling;
+        return next && next.dataset.type !== 'del' ? [next.firstChild, 0] : [line, i + 1];
+      }
+    }
+    if (offset <= length) return [span.firstChild, offset];
+    offset -= length;
+  }
+  return [line, line.childNodes.length];
+}
+function restoreSelection({ start, end }) {
+  paper.focus({ preventScroll: true });
+  const sel = getSelection();
+  if (!sel) return;
+  sel.setBaseAndExtent(...domPoint(start), ...domPoint(end));
+  if (!sel.rangeCount) return;
+  const rect = sel.getRangeAt(0).getBoundingClientRect();
+  const box = rect.height ? rect : paper.children[end.index].firstElementChild.getBoundingClientRect();
+  const top = main.getBoundingClientRect().top + 8;
+  if (box.top < top) main.scrollTop += box.top - top;
+  else if (box.bottom > innerHeight - 12) main.scrollTop += box.bottom - innerHeight + 12;
+}
+
+// DOM Range 和 JS slice 都使用 UTF-16 偏移；红删文字仍占可见位置。
+function cloneRun(r, text = r.text, extra = null) {
+  const out = { type: extra?.type ?? r.type, text };
+  const mark = extra && 'mark' in extra ? extra.mark : r.mark;
+  if (mark) out.mark = true;
+  const notes = extra && 'notes' in extra ? extra.notes : r.notes;
+  if (notes?.length) out.notes = notes.slice();
+  return out;
+}
+function sameNotes(a, b) {
+  if (!a?.length && !b?.length) return true;
+  return a?.length === b?.length && a.every((id, i) => id === b[i]);
+}
+function slice(runs, start, end = Infinity) {
+  const parts = [];
+  let at = 0;
+  for (const r of runs) {
+    const part = r.text.slice(Math.max(0, start - at), end - at);
+    if (part) parts.push(cloneRun(r, part));
+    at += r.text.length;
+    if (at >= end) break;
+  }
+  return parts;
+}
+function merge(parts) {
+  const runs = [];
+  for (const r of parts) {
+    if (!r.text) continue;
+    const last = runs.at(-1);
+    if (last && last.type === r.type && !!last.mark === !!r.mark && sameNotes(last.notes, r.notes)) {
+      last.text += r.text;
+    } else {
+      runs.push(cloneRun(r));
+    }
+  }
+  return runs;
+}
+function selectedParts({ start, end }) {
+  return paragraphs.slice(start.index, end.index + 1).map((p, i) =>
+    slice(p.runs, i ? 0 : start.offset, i + start.index === end.index ? end.offset : Infinity));
+}
+function selectedText(range, clipboard = false) {
+  const parts = selectedParts(range);
+  const omitDeleted = clipboard && parts.some(runs => runs.some(r => r.type !== 'del'));
+  return parts.map(runs => textOf(omitDeleted ? runs.filter(r => r.type !== 'del') : runs)).join('\n');
+}
+
+function newParagraph(text = '') {
+  return { id: uid(), origText: '', runs: text ? [{ type: 'ins', text }] : [], notes: [] };
+}
+
+function replaceRange(range, text = '', { restore = false, backward = false, before = range, breakAfter = false } = {}) {
+  const { start, end } = range;
+  const [first, ...lines] = text.replace(/\r\n?/g, '\n').split('\n');
+  const next = paragraphs.slice();
+  let changed = false, pos = start;
+  selectedParts(range).forEach((parts, n) => {
+    const i = start.index + n, p = paragraphs[i];
+    const insertion = i === start.index ? first : '';
+    if (!insertion && !parts.some(r => restore ? r.type === 'del' : r.type !== 'del')) return;
+    const prefix = slice(p.runs, 0, n ? 0 : start.offset);
+    for (const r of parts) {
+      if (restore) prefix.push(cloneRun(r, r.text, { type: r.type === 'del' ? 'orig' : r.type }));
+      else if (r.type !== 'ins') prefix.push(cloneRun(r, r.text, { type: 'del' }));
+    }
+    if (insertion) prefix.push({ type: 'ins', text: insertion });
+    if (i === start.index) pos = point(i, textOf(prefix).length);
+    if (i === end.index) prefix.push(...slice(p.runs, end.offset));
+    next[i] = { ...p, runs: merge(prefix) };
+    changed = true;
+  });
+  // 回车和多行粘贴连同选区删除只产生一次撤销记录。
+  if (lines.length) {
+    const at = breakAfter ? end.index : start.index;
+    next.splice(at + 1, 0, ...lines.map(newParagraph));
+    pos = point(at + lines.length, lines.at(-1).length);
+    changed = true;
+  }
+  const after = caret(backward ? start : pos);
+  if (changed) commit(next, after, before);
+  else if (composing) paint(paragraphs, after);
+  else restoreSelection(after);
+}
+
+function toggleHighlight(range, mark) {
+  const { start, end } = range;
+  const next = paragraphs.slice();
+  let changed = false;
+  selectedParts(range).forEach((parts, n) => {
+    const i = start.index + n, p = paragraphs[i];
+    if (!parts.some(r => r.type !== 'del' && !!r.mark !== mark)) return;
+    const prefix = slice(p.runs, 0, n ? 0 : start.offset);
+    for (const r of parts) {
+      prefix.push(r.type === 'del' ? cloneRun(r) : cloneRun(r, r.text, { mark }));
+    }
+    if (i === end.index) prefix.push(...slice(p.runs, end.offset));
+    next[i] = { ...p, runs: merge(prefix) };
+    changed = true;
+  });
+  if (changed) commit(next, caret(end), range);
+}
+
+const graphemes = new Intl.Segmenter('zh', { granularity: 'grapheme' });
+function erase(range, backward) {
+  if (!collapsed(range)) return replaceRange(range, '', { backward });
+  const { index, offset } = range.start;
+  const p = paragraphs[index];
+  if (backward && offset === 0 && !p.origText && !p.runs.length && !p.notes.length && paragraphs.length > 1) {
+    const next = paragraphs.slice();
+    next.splice(index, 1);
+    const pos = index ? point(index - 1, textOf(next[index - 1].runs).length) : point(0, 0);
+    return commit(next, caret(pos), range);
+  }
+  for (let i = index; paragraphs[i]; i += backward ? -1 : 1) {
+    const runs = paragraphs[i].runs;
+    let at = i === index ? offset : backward ? textOf(runs).length : 0;
+    const parts = backward ? slice(runs, 0, at).reverse() : slice(runs, at);
+    for (const { type, text } of parts) {
+      if (type === 'del') {
+        at += backward ? -text.length : text.length;
+        continue;
+      }
+      const size = graphemes.segment(text).containing(backward ? text.length - 1 : 0).segment.length;
+      const left = backward ? at - size : at;
+      return replaceRange({ start: point(i, left), end: point(i, left + size) }, '', { backward, before: range });
+    }
+  }
+}
+
+const field = event => event.target?.matches?.('input, textarea');
+paper.addEventListener('compositionstart', e => {
+  if (field(e)) return;
+  composing = readSelection();
+  bar.hidden = true;
+});
+paper.addEventListener('compositionend', e => {
+  if (field(e)) return;
+  if (!composing) return paper.replaceChildren(...paragraphs.map(renderRow));
+  // 保留组合前的范围直到 paint 覆盖临时 DOM，取消组合时不记录修改。
+  try {
+    if (e.data) replaceRange(composing, e.data);
+    else paint(paragraphs, composing);
+  } finally { composing = null; }
+});
+paper.addEventListener('beforeinput', e => {
+  if (field(e) || composing || e.isComposing) return;
+  e.preventDefault();
+  if (e.inputType === 'historyUndo') return undo();
+  if (e.inputType === 'historyRedo') return redo();
+  const target = e.inputType === 'insertReplacementText' ? e.getTargetRanges?.()[0] : null;
+  const range = readSelection(target);
+  if (!range) return;
+  switch (e.inputType) {
+    case 'insertText': case 'insertReplacementText': case 'insertFromPaste': {
+      const text = e.dataTransfer?.getData('text/plain') || e.data;
+      if (text) replaceRange(range, text);
+      break;
+    }
+    case 'deleteContentBackward': case 'deleteContentForward':
+      erase(range, e.inputType === 'deleteContentBackward');
+      break;
+    case 'deleteByCut':
+      if (!collapsed(range)) cut(range);
+      break;
+    case 'insertParagraph': case 'insertLineBreak': replaceRange(range, '\n', { breakAfter: true }); break;
+  }
+});
+document.addEventListener('keydown', e => {
+  if (field(e) || !session || composing || e.isComposing || !(e.ctrlKey || e.metaKey)) return;
+  const key = e.key.toLowerCase();
+  if (key !== 'z' && key !== 'y') return;
+  e.preventDefault();
+  if (key === 'y' || e.shiftKey) redo(); else undo();
+});
+paper.addEventListener('dragstart', e => e.preventDefault());
+paper.addEventListener('drop', e => e.preventDefault());
+
+function tagRangeNotes(next, range, noteId) {
+  const { start, end } = range;
+  selectedParts(range).forEach((parts, n) => {
+    if (!parts.length) return;
+    const i = start.index + n, p = next[i];
+    const prefix = slice(p.runs, 0, n ? 0 : start.offset);
+    for (const r of parts) {
+      const notes = r.notes?.includes(noteId) ? r.notes : [...(r.notes || []), noteId];
+      prefix.push(cloneRun(r, r.text, { notes }));
+    }
+    if (i === end.index) prefix.push(...slice(p.runs, end.offset));
+    next[i] = { ...p, runs: merge(prefix) };
+  });
+}
+function removeNote(index, note) {
+  const next = paragraphs.slice();
+  next[index] = { ...next[index], notes: next[index].notes.filter(n => n !== note) };
+  for (let i = 0; i < next.length; i++) {
+    const p = next[i];
+    if (!p.runs.some(r => r.notes?.includes(note.id))) continue;
+    next[i] = {
+      ...p,
+      runs: merge(p.runs.map(r => r.notes?.includes(note.id)
+        ? cloneRun(r, r.text, { notes: r.notes.filter(id => id !== note.id) })
+        : r))
+    };
+  }
+  commit(next);
+}
+function closeNote() {
+  if (editor.hidden) return;
+  if (editor.nextElementSibling) editor.nextElementSibling.hidden = false;
+  for (const el of paper.querySelectorAll('.note-active')) el.classList.remove('note-active');
+  editor.hidden = true;
+  editor.onsubmit = null;
+  comment.value = '';
+  editor.querySelector('.quote').textContent = '';
+  editor.remove();
+}
+function editNote(index, note = {}, card = null, range = null) {
+  closeNote();
+  getSelection().removeAllRanges();
+  bar.hidden = true;
+  if (note.id) highlightNote(note.id, true);
+  const quote = note.quote || '';
+  const summary = editor.querySelector('.quote');
+  summary.hidden = !quote;
+  summary.textContent = `「${quote}」`;
+  comment.value = note.comment || '';
+  const extras = paper.children[index].lastElementChild;
+  extras.insertBefore(editor, card || extras.querySelector('.note'));
+  if (card) card.hidden = true;
+  editor.hidden = false;
+  editor.onsubmit = e => {
+    e.preventDefault();
+    const value = comment.value.trim();
+    if (!value) return comment.focus();
+    if (value === note.comment) return closeNote();
+    const id = note.id || uid();
+    const saved = { id, quote, comment: value };
+    const next = paragraphs.slice();
+    const notes = next[index].notes;
+    next[index] = { ...next[index], notes: note.id ? notes.map(n => n.id === note.id ? saved : n) : [...notes, saved] };
+    if (!note.id && range) tagRangeNotes(next, range, id);
+    commit(next, null, range || readSelection());
+  };
+  comment.focus({ preventScroll: true });
+  editor.scrollIntoView({ block: 'nearest' });
+}
+editor.querySelector('#cancel').onclick = closeNote;
+comment.onkeydown = e => {
+  if (e.isComposing || e.keyCode === 229) return;
+  if (e.key === 'Escape') closeNote();
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    editor.requestSubmit();
+  }
+};
+
+function positionBar() {
+  bar.hidden = true;
+  if (composing || document.activeElement === comment) return;
+  selection = readSelection();
+  if (!selection || collapsed(selection)) return;
+  const parts = selectedParts(selection).flat();
+  if (!parts.length) return;
+  const rect = getSelection().getRangeAt(0).getBoundingClientRect();
+  const top = main.getBoundingClientRect().top + 4;
+  if (rect.bottom < top || rect.top > innerHeight) return;
+  const restore = parts.every(r => r.type === 'del');
+  $('#mark').classList.toggle('restore', restore);
+  $('#mark span').textContent = restore ? '还原' : '删除';
+  $('#mark use').setAttribute('href', restore ? '#restart' : '#strike');
+  const active = parts.filter(r => r.type !== 'del');
+  const marked = active.length > 0 && active.every(r => r.mark);
+  $('#highlight').disabled = !active.length;
+  $('#highlight').classList.toggle('active', marked);
+  $('#highlight span').textContent = marked ? '取消标注' : '标注';
+  bar.hidden = false;
+  const w = bar.offsetWidth, h = bar.offsetHeight;
+  const y = rect.top - h - 7;
+  bar.style.top = Math.min(innerHeight - h - 5, y < top ? rect.bottom + 7 : y) + 'px';
+  bar.style.left = Math.max(5, Math.min(innerWidth - w - 5, (rect.left + rect.right - w) / 2)) + 'px';
+}
+bar.onmousedown = e => e.preventDefault();
+$('nav').onmousedown = e => { if (!composing) e.preventDefault(); };
+$('#mark').onclick = () => {
+  if (!selection) return;
+  replaceRange(selection, '', { restore: $('#mark').classList.contains('restore') });
+};
+$('#highlight').onclick = () => {
+  if (!selection || $('#highlight').disabled) return;
+  toggleHighlight(selection, !$('#highlight').classList.contains('active'));
+};
+$('#annotate').onclick = () => {
+  if (!selection) return;
+  const range = selection;
+  editNote(range.start.index, { quote: selectedText(range) }, null, range);
+};
+document.addEventListener('selectionchange', positionBar);
+main.addEventListener('scroll', () => {
+  positionBar();
+  if (!isChapter || !session?.source?.chapterId) return;
+  clearTimeout(scrollPersistTimer);
+  scrollPersistTimer = setTimeout(() => {
+    scrollPersistTimer = null;
+    const cid = session?.source?.chapterId;
+    if (!cid) return;
+    const entry = chapterDrafts.get(cid);
+    if (entry) entry.scrollTop = main.scrollTop;
+    flushChapterDrafts(false);
+  }, 250);
+}, { passive: true });
+window.addEventListener('resize', positionBar);
+
+async function writeClipboard(text) {
+  try { await navigator.clipboard.writeText(text); }
+  catch {
+    const input = document.createElement('textarea');
+    input.style.cssText = 'position:fixed;left:-9999px;top:0';
+    input.value = text;
+    document.body.append(input);
+    input.select();
+    try {
+      if (!document.execCommand('copy')) throw new Error('复制失败，请检查剪贴板权限');
+    } finally { input.remove(); }
+  }
+}
+async function cut(range) {
+  const draft = session;
+  try {
+    await writeClipboard(selectedText(range, true));
+    if (draft === session) replaceRange(range);
+  } catch (error) { toast(error.message); }
+}
+function copySelection(e) {
+  if (field(e)) return;
+  const range = readSelection();
+  if (!range || collapsed(range) || !e.clipboardData) return;
+  e.preventDefault();
+  e.clipboardData.setData('text/plain', selectedText(range, true));
+  if (e.type === 'cut') replaceRange(range);
+}
+paper.addEventListener('copy', copySelection);
+paper.addEventListener('cut', copySelection);
+
+function markedQuotes(runs) {
+  const list = [];
+  let buf = '';
+  for (const r of runs) {
+    if (isMarked(r)) buf += r.text;
+    else if (buf) { list.push(buf); buf = ''; }
+  }
+  if (buf) list.push(buf);
+  return list;
+}
+const MARK_DESC = '说明：「标注」高亮部分为疑似 AI 八股文/套话，请自行总结其中的高频套路规律，并结合上下文改写自然。';
+function extractBlocks(paras) {
+  const blocks = [];
+  let previous = '', hasMarks = false;
+  for (const { origText, runs, notes } of paras) {
+    if (origText) previous = origText;
+    const changed = runs.some(isChange);
+    const marks = markedQuotes(runs);
+    if (!changed && !marks.length && !notes.length) continue;
+    hasMarks = hasMarks || marks.length > 0;
+    const heading = origText ? `原文：${origText}`
+      : previous ? `位置：插在「${Array.from(previous).slice(0, 20).join('')}」之后` : '位置：文首';
+    const lines = [`${blocks.length + 1}. ${heading}`];
+    if (changed) {
+      const text = runs.filter(r => r.text.length).map(r => r.type === 'del' ? `[-${r.text}-]` : r.type === 'ins' ? `{+${r.text}+}` : r.text).join('');
+      lines.push(`   修改：${text}`);
+    }
+    if (marks.length) lines.push(`   标注（疑似AI八股/套话）：${marks.map(q => `「${q}」`).join('、')}`);
+    for (const { quote, comment } of notes) lines.push(`   批注：${quote ? `「${quote}」：` : ''}${comment}`);
+    blocks.push(lines.join('\n'));
+  }
+  return { blocks, hasMarks };
+}
+function exportReview() {
+  if (!isChapter) {
+    const { blocks, hasMarks } = extractBlocks(paragraphs);
+    if (!blocks.length) return { text: '', count: 0 };
+    const head = `【稿件批注】${session?.title || '未命名稿件'}${hasMarks ? '\n' + MARK_DESC : ''}`;
+    return { text: `${head}\n\n${blocks.join('\n\n')}`, count: 1 };
+  }
+  stashCurrentChapter();
+  const entries = Array.from(chapterDrafts.values()).sort((a, b) => a.order - b.order);
+  const items = [];
+  let anyMarks = false;
+  for (const entry of entries) {
+    const { blocks, hasMarks } = extractBlocks(entry.paragraphs);
+    if (!blocks.length) continue;
+    anyMarks = anyMarks || hasMarks;
+    items.push({ title: entry.session?.title || '未命名章节', blocks });
+  }
+  if (!items.length) return { text: '', count: 0 };
+  if (items.length === 1) {
+    const head = `【稿件批注】${items[0].title}${anyMarks ? '\n' + MARK_DESC : ''}`;
+    return { text: `${head}\n\n${items[0].blocks.join('\n\n')}`, count: 1 };
+  }
+  const head = `【多章稿件批注】共 ${items.length} 章${anyMarks ? '\n' + MARK_DESC : ''}`;
+  const body = items.map(({ title, blocks }) => `=== ${title} ===\n${blocks.join('\n\n')}`).join('\n\n');
+  return { text: `${head}\n\n${body}`, count: items.length };
+}
+function copied(done) {
+  clearTimeout(copyTimer);
+  $('#copy').classList.toggle('done', done);
+  $('#copy use').setAttribute('href', done ? '#check' : '#pages');
+  if (done) copyTimer = setTimeout(() => copied(false), 1800);
+}
+$('#copy').onclick = async () => {
+  if (!editor.hidden && comment.value.trim()) editor.requestSubmit();
+  const { text, count } = exportReview();
+  if (!text) return toast('还没有任何修改、标注或批注');
+  try {
+    await writeClipboard(text);
+    copied(true);
+    if (count >= 2) toast(`已复制 ${count} 章的修改、标注与批注`);
+  } catch (error) { toast(error.message); }
+};
+
+if (isChapter) {
+  hydratePersistedChapterDrafts();
+  $('#loading').hidden = true;
+  const flushBeforeLeave = () => flushChapterDrafts(true);
+  window.addEventListener('pagehide', flushBeforeLeave);
+  window.addEventListener('beforeunload', flushBeforeLeave);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flushBeforeLeave(); });
+} else {
+  window.addEventListener('blur', save);
+  window.addEventListener('pagehide', save);
+  window.addEventListener('beforeunload', save);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+  empty.onsubmit = async e => {
+    e.preventDefault();
+    const button = empty.querySelector('.primary');
+    button.disabled = true;
+    try {
+      const draft = await invoke('openReviewText', { title: $('#title').value.trim(), content: $('#content').value });
+      if (!session) load(draft);
+    } catch (error) { toast(error.message); }
+    finally { button.disabled = false; }
+  };
+  // 内嵌时父级负责转发 ns-open-review，避免双重加载同一稿件。
+  if (!isEmbedded) {
+    plugin?.onEvent?.((event, payload) => {
+      if (event === 'openReview' && payload?.session) load(payload.session);
+    });
+  }
+  Promise.race([
+    invoke('getReviewSession', {}),
+    new Promise(resolve => setTimeout(() => resolve(null), 3000)),
+  ]).then(draft => {
+    if (!session) load(draft);
+    notifyReviewReady();
+  }).catch(error => {
+    if (!session) { load(null); toast(error.message); }
+    notifyReviewReady();
+  });
+}
+</script>
+</body>
+</html>
