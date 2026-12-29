@@ -6,15 +6,16 @@ sequenceDiagram
     participant Library as 书库后端
 
     Editor->>TeamRuntime: 核准高阶候选池并登记书章任务
-    Editor->>Library: 读取停笔段、双账本与预设路径定位
-    Library-->>Editor: 返回纯净基线与插件预设位置
+    Editor->>Library: 读取停笔段、双账本、单书文风指导与预设路径定位
+    Library-->>Editor: 返回纯净基线、单书文风路径（若有）与技能目录
 
     Editor->>TeamRuntime: 按章新建只读写手并异步派发施工单
-    TeamRuntime->>Writer: 注入写作工艺与纯净上下文启动执笔
+    TeamRuntime->>Writer: 注入写作工艺、单书文风指导与必过清八股及单份题材档
+    Note over Writer: 严禁跳过清八股；文风指导优先、清八股随后（冲突从文风，无则直走清八股）
     Writer-->>Editor: 异步收件箱唤醒交回完整正文（禁轮询）
 
     Editor->>TeamRuntime: 核验全文完整后按章新建冷眼审校
-    TeamRuntime->>Reviewer: 注入质检工艺、纯净基线与待检全文
+    TeamRuntime->>Reviewer: 注入质检工艺、纯净基线、同顺位文风/清八股标尺与待检全文
     Reviewer-->>Editor: 异步收件箱返回原句证据与分级裁决
 
     opt 任一隔离成员遇限流、超时或配额耗尽

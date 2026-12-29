@@ -7,9 +7,11 @@
    - **第 2 层（分题材独立档案 `novel-de-ai-alchemy/references/genre-profiles/`）**：按时代/题材独立存放专属雷区与**合法保留区**（现代日常 `01`、其子类拓展轻小说/同人 `01a` 独立成档不混入 `01`、古风 `02`、仙侠玄幻 `03`、民国年代 `04`、西幻科幻悬疑 `05`），派单只递对应单份路径；
    - **第 3 层（单书 `参考文风/文风锚点.md`）**：沉淀本书专属称呼、专名与人物口吻尺度。
 3. **绝对无污染盲测**：测试修改后的预设时，**严禁在主会话直接试写，也严禁复用聊过八股文或写过旧稿的成员**；必须直读新版磁盘预设注入全新临时盲测成员的 `identityPrompt`，零夹带主会话讨论要点与口头叮嘱，重点验收「原病灶是否收敛 + 有无诱发电报腔/过矫正/防御性写文/跨题材误杀」，测完即毁，不污染正式章与账本。
+4. **执行期双轨顺位（严禁跳过清八股 Skill）**：凡写章、改章、洗稿清八股与独立质检，**一律严禁跳过 `novel-de-ai-alchemy` 及其对应单份 `genre-profiles`**。若本书存在单书文风指导（`参考文风/`），严格执行**「单书文风指导优先 → 清八股 Skill 随后，二者冲突时优先遵循单书文风指导」**，单书未覆盖的结构病灶与语域错位一律按清八股 Skill 清零；若无单书文风指导，则直走清八股 Skill。
 
 ## 二、完整作业 SOP：必读内置 Skill `novel-de-ai-alchemy`
 只要触发以下任意一种场景，**行动前必须先用 `read_file` 读取插件内置 Skill `novel-de-ai-alchemy`（路径见宿主注入的 `[Plugin Skills: ...]`，或调 `plugin_novel_studio_get_reading_state` 取 `pluginPaths.skillsDir`）**，严格按其中全套协议执行：
+- **任何写章、改章、清八股洗稿或独立质检**：开动前必查本书是否存在单书文风指导，并将单书文风指导（若有）与 `novel-de-ai-alchemy`（`SKILL.md` + 对应单份 `genre-profiles`，轻小说/同人叠加 `01a`）一并写入施工单第 6 行与派单上下文，绝不因已有单书文风指导而跳过清八股 Skill；
 - 开新书或跨题材切换，需要确认本书对应的单份 `references/genre-profiles/*.md`（轻小说/同人叠加 `01a`）写入施工单第 6 行；
 - 作者贴来批注或「标注（疑似AI八股/套话）」高亮片段，要求聚类归因、三层分流或优化预设；
 - 经作者拍板后，通过 `pluginPaths.presetsDir` 与 `pluginPaths.pluginDir` 同步更新插件内 `presets/subagent-writer.md` / `subagent-reviewer.md` 与 `plugin.json` 内置 `subagents`（校验字节一致，免改宿主 `settings.json`，改完即热生效）；

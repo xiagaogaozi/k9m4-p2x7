@@ -3,6 +3,7 @@ flowchart TB
 
     subgraph ChiefControl["主编主控 · 策划调度与独占落盘"]
         BriefPrep["授权闸门与七行施工单"]
+        RuleChain["双轨裁决链：单书文风指导优先 > 清八股必过"]
         ReviewHub{"收稿转审与返工仲裁"}
         PublishClose["独占落盘记账并销毁成员"]
     end
@@ -17,12 +18,13 @@ flowchart TB
     FuseStop(["两轮熔断交作者拍板"])
 
     Author -->|明确拍板开写或改章| BriefPrep
-    BriefPrep -->|按需查技法并指定单份切片| KnowledgeBase
-    BriefPrep -->|查章查账本获取纯净基线| BackendService
-    BriefPrep -->|核准高阶模型并派发施工单| Writer
+    BriefPrep -->|查章查账本与单书文风指导| BackendService
+    BriefPrep -->|必附清八股与单份题材档、其余按需切片| KnowledgeBase
+    BriefPrep -->|锁定顺位：冲突从文风指导、无则直走清八股| RuleChain
+    RuleChain -->|核准高阶模型并派发施工单| Writer
 
     Writer -->|交回完整纯净正文| ReviewHub
-    ReviewHub -->|新建审校并下发待检全文| Reviewer
+    ReviewHub -->|新建审校并按同一双轨顺位下发待检全文| Reviewer
     Reviewer -->|返回原句证据分级裁决| ReviewHub
     ReviewHub -->|退稿转外科返工（至多两轮）| Writer
 
@@ -31,6 +33,6 @@ flowchart TB
     PublishClose -->|独占写章并完整更新双账本| BackendService
 
     classDef focus fill:#fff4e6,stroke:#d97706,stroke-width:2px,color:#7c2d12
-    class BriefPrep,PublishClose focus
+    class BriefPrep,RuleChain,PublishClose focus
 
     click ReviewHub href "./impl/seq-dispatch.mmd" "下钻三权调度与防降级时序约束"
