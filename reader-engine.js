@@ -200,24 +200,6 @@ function normalizeCustomTtsUrl(baseUrl) {
   return `${raw}/v1/tts`;
 }
 
-function isEditableOrHScrollTarget(target) {
-  let node = target;
-  while (node && node !== document.body && node !== document.documentElement) {
-    if (node.nodeType === 1) {
-      const tag = node.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || node.isContentEditable) return true;
-      try {
-        const cs = window.getComputedStyle(node);
-        if ((cs.overflowX === "auto" || cs.overflowX === "scroll") && node.scrollWidth > node.clientWidth + 4) {
-          return true;
-        }
-      } catch {}
-    }
-    node = node.parentNode || node.host;
-  }
-  return false;
-}
-
 export function mountWorkspace(ctx, options = {}) {
   const pluginId = ctx?.pluginId || "novel-studio";
   const isPanel = options.mode === "panel";
@@ -2752,68 +2734,6 @@ export function mountWorkspace(ctx, options = {}) {
     if (e.detail > 0 && state.overlayOpen) setOverlay(false);
   });
 
-  // ---- 聊天页 → 阅读器左滑手势（仅在 !state.open 时生效） ----
-  let chatSwipe = null;
-  const onWindowTouchStart = (e) => {
-    if (state.open || e.touches.length !== 1) return;
-    if (isEditableOrHScrollTarget(e.target)) return;
-    const t = e.touches[0];
-    chatSwipe = { startX: t.clientX, startY: t.clientY, lastX: t.clientX, startT: Date.now(), locked: false, vw: window.innerWidth };
-  };
-  const onWindowTouchMove = (e) => {
-    if (!chatSwipe || state.open || e.touches.length !== 1) return;
-    const t = e.touches[0];
-    const dx = t.clientX - chatSwipe.startX;
-    const dy = t.clientY - chatSwipe.startY;
-    if (!chatSwipe.locked) {
-      if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
-      if (dx < 0 && Math.abs(dx) > Math.abs(dy) * 1.35 && cssLoaded) {
-        chatSwipe.locked = true;
-        showHost(true);
-        el.root.classList.add("is-swiping");
-      } else {
-        chatSwipe = null;
-        return;
-      }
-    }
-    chatSwipe.lastX = t.clientX;
-    const shift = clamp(chatSwipe.vw + dx, 0, chatSwipe.vw);
-    const prog = 1 - shift / chatSwipe.vw;
-    el.shell.style.transform = `translate3d(${shift}px, 0, 0)`;
-    el.backdrop.style.opacity = String(prog);
-  };
-  const onWindowTouchEnd = () => {
-    if (!chatSwipe) return;
-    const s = chatSwipe;
-    chatSwipe = null;
-    if (!s.locked) return;
-    el.root.classList.remove("is-swiping");
-    const dx = s.lastX - s.startX;
-    const dt = Math.max(1, Date.now() - s.startT);
-    const passed = dx < -Math.min(s.vw * 0.22, 90) || (dx < -28 && Math.abs(dx) / dt > 0.45);
-    if (passed) {
-      el.shell.style.transform = "";
-      el.backdrop.style.opacity = "";
-      resume({ fromSwipe: true });
-    } else {
-      el.shell.style.transform = "translate3d(100%, 0, 0)";
-      el.backdrop.style.opacity = "0";
-      closeHideTimer = setTimeout(() => {
-        if (!state.open && !disposed) {
-          el.shell.style.transform = "";
-          el.backdrop.style.opacity = "";
-          hideHost();
-        }
-      }, 260);
-    }
-  };
-  if (!isPanel) {
-    window.addEventListener("touchstart", onWindowTouchStart, { passive: true });
-    window.addEventListener("touchmove", onWindowTouchMove, { passive: true });
-    window.addEventListener("touchend", onWindowTouchEnd, { passive: true });
-    window.addEventListener("touchcancel", onWindowTouchEnd, { passive: true });
-  }
-
   // ==================== 10. 书签切换（下滑手势 & 抽屉管理） ====================
   function toggleCurrentPageBookmark() {
     if (!state.chapter || !state.currentNovelId) return;
@@ -4450,7 +4370,7 @@ export function mountWorkspace(ctx, options = {}) {
   }
 
   // ==================== 17. 打开与关闭（兼容桌面 panel 与手机 fullscreen） ====================
-  async function ensureVisibleShell(opts = {}) {
+  async function ensureVisibleShell() {
     clearTimeout(swipeCloseTimer);
     clearTimeout(closeHideTimer);
     if (!cssLoaded) await cssLoadedPromise;
@@ -4462,7 +4382,7 @@ export function mountWorkspace(ctx, options = {}) {
       state.open = true;
       showHost(true);
       resetContainerScroll();
-      if (wasHidden && !opts.fromSwipe) void el.shell.offsetWidth;
+      if (wasHidden) void el.shell.offsetWidth;
       el.root.classList.add("is-open");
       syncSystemBars(true);
     } else {
@@ -4472,7 +4392,7 @@ export function mountWorkspace(ctx, options = {}) {
   }
 
   async function openShelf(opts = {}) {
-    if (!await ensureVisibleShell(opts)) return;
+    if (!await ensureVisibleShell()) return;
     try {
       if (!state.overviewLoaded) await loadOverview();
     } catch {}
@@ -4481,7 +4401,7 @@ export function mountWorkspace(ctx, options = {}) {
   }
 
   async function openReview(session = null, opts = {}) {
-    if (!await ensureVisibleShell(opts)) return;
+    if (!await ensureVisibleShell()) return;
     try {
       if (!state.overviewLoaded) await loadOverview();
     } catch {}
@@ -4489,7 +4409,7 @@ export function mountWorkspace(ctx, options = {}) {
   }
 
   async function openReader(targetNovelId = "", targetChapterId = "", opts = {}) {
-    if (!await ensureVisibleShell(opts)) return;
+    if (!await ensureVisibleShell()) return;
 
     try {
       if (!state.overviewLoaded) {
@@ -5214,8 +5134,8 @@ export function mountWorkspace(ctx, options = {}) {
     return false;
   }
 
-  async function resume(opts = {}) {
-    if (!await ensureVisibleShell(opts)) return;
+  async function resume() {
+    if (!await ensureVisibleShell()) return;
     // 从聊天返回保留当前视图，只跟随上次离开之后的新操作。
     if (state.overviewLoaded) {
       if (chapterReviewActive()) syncTheme();
@@ -5307,12 +5227,6 @@ export function mountWorkspace(ctx, options = {}) {
     touchMedia.removeEventListener("change", updateSelectionMode);
     document.removeEventListener("selectionchange", syncSelectionFromDom);
     window.removeEventListener("message", onWindowMessage);
-    if (!isPanel) {
-      window.removeEventListener("touchstart", onWindowTouchStart);
-      window.removeEventListener("touchmove", onWindowTouchMove);
-      window.removeEventListener("touchend", onWindowTouchEnd);
-      window.removeEventListener("touchcancel", onWindowTouchEnd);
-    }
     window.removeEventListener("resize", onResize);
     window.removeEventListener("keydown", onKeyDown);
     if (state.open && !isPanel) syncSystemBars(false);
