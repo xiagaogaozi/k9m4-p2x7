@@ -4,7 +4,8 @@ flowchart TB
 
     subgraph KnowledgeBase["专项创作技法知识库 · 清八股必过 · 其余零预读最小切片"]
         ChiefPlanning["开书脑洞库与多样本拆书"]
-        DeAiAndStyle["清八股与分题材语域库 + 文风锚点"]
+        DeAiAndStyle["清八股单一事实源与分题材语域库 + 文风锚点"]
+        AlchemySpec["主编专属炼金与盲测规范（写审免读）"]
         FormatSpecials["爆款短篇与短剧漫剧分镜"]
         FanficCanon["同人防OOC与七大原著检索库"]
     end
@@ -12,12 +13,13 @@ flowchart TB
     BackendRefs["单书设定与文风指导目录（书库 · 最高优先）"]
 
     ChiefRole -->|开书寻梗、卡文急救与竞品拆骨| ChiefPlanning
-    ChiefRole -->|写改必附清八股与题材档、炼金归因与调音| DeAiAndStyle
+    ChiefRole -->|写改必附清八股与题材档、调音定档| DeAiAndStyle
+    ChiefRole -->|批注聚类归因、三层分流与无污染盲测| AlchemySpec
     ChiefRole -->|切出长篇策划短篇或分镜剧本| FormatSpecials
     ChiefRole -->|查证设定并编排同人原著依据| FanficCanon
 
     IsolatedRoles -->|优先遵循单书文风指导（冲突以此为准）| BackendRefs
-    IsolatedRoles -->|严禁跳过：必读清八股与单份题材档案| DeAiAndStyle
+    IsolatedRoles -->|严禁跳过：只读清八股主档与单份题材档案| DeAiAndStyle
     IsolatedRoles -->|按任务读取短篇或短剧专项红线| FormatSpecials
     IsolatedRoles -->|核验角色口癖、时间线与能力原理| FanficCanon
 
@@ -27,4 +29,4 @@ flowchart TB
     classDef focus fill:#fff4e6,stroke:#d97706,stroke-width:2px,color:#7c2d12
     class DeAiAndStyle,FanficCanon,BackendRefs focus
 
-    click DeAiAndStyle href "../orchestration/flow-prompt-alchemy.mmd" "跳转预设炼金与无污染盲测流"
+    click AlchemySpec href "../orchestration/flow-prompt-alchemy.mmd" "跳转预设炼金与无污染盲测流"

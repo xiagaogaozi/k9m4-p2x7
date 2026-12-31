@@ -2,8 +2,8 @@ flowchart TB
     Author(["创作者与八股批注样本"])
     ClusterTriage{"聚类归因、三层分流与拍板"}
 
-    subgraph ThreeTierSplit["反打地鼠三层归位 · 防单书过拟合 · 执行顺位：第3层文风指导 > 清八股必过"]
-        GlobalPreset["第1层 · 全局工艺预设（编排域）"]
+    subgraph ThreeTierSplit["反打地鼠三层归位 · 单一事实源 · 执行顺位：第3层文风指导 > 清八股必过"]
+        GlobalSkill["第1层 · 通用去八股单一事实源（SKILL.md）+ 架构红线预设"]
         GenreProfile["第2层 · 分题材语域档案（技法库 · 写审必过）"]
         BookStyleRef["第3层 · 单书文风指导与锚点（书库 · 冲突最高优先）"]
     end
@@ -17,11 +17,11 @@ flowchart TB
     RejectRefine(["销毁临时成员并回退重调"])
 
     Author -->|提交高亮批注与病灶样本| ClusterTriage
-    ClusterTriage -->|跨题材通用结构病灶| GlobalPreset
+    ClusterTriage -->|跨题材通用结构病灶与活人感| GlobalSkill
     ClusterTriage -->|时代或题材专属语域边界| GenreProfile
     ClusterTriage -->|单书口癖专名仅沉淀本书| BookStyleRef
 
-    GlobalPreset -->|双端同步热生效并直读加载| BlindTester
+    GlobalSkill -->|直读单一事实源与极简预设热生效| BlindTester
     GenreProfile -->|按单份题材切片对照热测| BlindTester
     BlindTester -->|产出典型与跨题材盲测稿| EvalGate
 
